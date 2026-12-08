@@ -1,6 +1,6 @@
 {
   "name": "infi-tac",
-  "version": "1.5.1",
+  "version": "1.6.0",
   "license": "MIT",
   "type": "module",
   "description": "Infinity N5.3 + ITS Season 18 mobile PWA & offline Android dark-list analyzer and DeepSeek Harness",

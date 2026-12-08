@@ -23,8 +23,8 @@ android {
         applicationId "com.infitac.n5"
         minSdk 24
         targetSdk 34
-        versionCode 16
-        versionName "1.5.1"
+        versionCode 17
+        versionName "1.6.0"
 
         ndk {
             // Cover all real Android phones while dropping desktop x86 emulators to keep APK lean

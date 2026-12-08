@@ -1,12 +1,12 @@
 {
-  "version": "1.5.1",
-  "versionCode": 16,
-  "tag": "v1.5.1",
-  "publishedAt": "2026-12-08T03:16:11Z",
+  "version": "1.6.0",
+  "versionCode": 17,
+  "tag": "v1.6.0",
+  "publishedAt": "2026-12-08T04:29:16Z",
   "apkName": "INFI-TAC-N5.3.apk",
-  "apkSize": 25091020,
-  "apkSha256": "65fd9519ec9c1c5bf26aa477c95928056a2ac5ca6843f75f84547aebdbc91429",
-  "downloadUrl": "https://github.com/exsaopig/INFI-TAC/releases/download/v1.5.1/INFI-TAC-N5.3.apk",
-  "releaseUrl": "https://github.com/exsaopig/INFI-TAC/releases/tag/v1.5.1",
-  "notes": "## INFI-TAC v1.5.1\n\n- **关于页面更新**：新增作者联系邮箱（点击可直接复制）\n- **发版管线优化**：发布脚本自动刷新 jsDelivr 国内 CDN 缓存，新版秒级生效"
+  "apkSize": 25099936,
+  "apkSha256": "488f281dea47147f32215593a87c1cf1536af1cc939cdbe607d50eaa96071bf9",
+  "downloadUrl": "https://github.com/exsaopig/INFI-TAC/releases/download/v1.6.0/INFI-TAC-N5.3.apk",
+  "releaseUrl": "https://github.com/exsaopig/INFI-TAC/releases/tag/v1.6.0",
+  "notes": "## INFI-TAC v1.6.0 · 桌边可读性与交互架构大升级\n\n- **全局高对比视觉 & 双主题切换**：重构四级字阶与对比度（WCAG AA+），顶栏与设置页支持一键切换「深色战术 / 浅色高对比」模式，强光桌游店阅读无反光；底部导航升级为统一矢量 SVG 图标，Toast 移至底部避免遮挡内容，修复新手引导弹窗背景透视问题\n- **「情报」页三段式重构 + 吸顶实时预算条**：将超长页面拆为「概览 · 尉官 / 暗棋雷达 / 战中翻牌」，顶部常驻实时剩余 PTS/SWC/隐藏令数条；暗棋雷达升级为整行可点击战术卡片；「战中翻牌」彻底消除双滚动条；「对手桌面令数」默认折叠让尉官结论直接落入首屏\n- **「快问」页渐进式快筛与结构化卡片**：单手快筛高频 3 行滑轨常驻、低频项收折，标记定性诊断与合法候选直接落入首屏；消除候选卡片彩色标签墙并改用价格/武器分栏，支持全页点单位名弹层速查；战中快问示例升级为一键可点提问卡片，Markdown 新增表格与有序列表排版\n- **「导表」与「规则」可读性升级**：导表按战斗群分组并去重分层展示双语单位名；规则拆分为「N5.3 核心规则 / ITS 18 任务池」两栏，自动将编号条款结构化并加粗关键词，支持一键结合当前暗表追问\n- **PWA 升级链路加固**：`sw.js` 对应用壳（HTML/JS/CSS）改为网络优先 + 离线回退缓存，避免跨版本更新时 ES 模块缓存错配"
 }
