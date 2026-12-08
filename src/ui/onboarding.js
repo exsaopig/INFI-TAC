@@ -110,13 +110,13 @@ export function openOnboardingModal(app, { initialTab = 'api', isFirstRun = fals
         <div class="guide-content">
           <strong>打开 DeepSeek 开放平台并登录</strong><br>
           手机浏览器登录后在左侧进「API keys」，充几块钱即可用很久（一般每场实战仅几分钱）。
-          <div class="row" style="margin-top:7px">
+          <div class="row" style="margin-top:8px">
             <button type="button" id="ob-open-deepseek" class="btn-link-cta" style="flex:1">
-              🌐 去 DeepSeek 开放平台创建 Key ↗
+              去 DeepSeek 开放平台 ↗
             </button>
-            <button type="button" id="ob-copy-url" class="btn btn-sm" title="复制网址">📋 复制</button>
+            <button type="button" id="ob-copy-url" class="btn btn-sm" title="复制网址">复制</button>
           </div>
-          <div class="muted" style="font-size:10.5px; margin-top:4px; word-break:break-all">
+          <div class="muted" style="font-size:11.5px; margin-top:5px; word-break:break-all">
             官方网址：<code>${DEEPSEEK_PLATFORM_URL}</code>
           </div>
         </div>
@@ -212,13 +212,13 @@ export function openOnboardingModal(app, { initialTab = 'api', isFirstRun = fals
     root.innerHTML = `
       <div class="modal-sheet">
         <div class="modal-header">
-          <div class="modal-title">${isFirstRun ? '👋 欢迎使用 INFI-TAC · N5.3 实战助手' : '📖 新手与 API 连接指南'}</div>
+          <div class="modal-title">${isFirstRun ? '欢迎使用 INFI-TAC · N5.3 实战助手' : '新手与 API 连接指南'}</div>
           <button type="button" id="ob-close" class="modal-close" aria-label="关闭">✕</button>
         </div>
         <div class="modal-body">
           <div class="seg-bar" style="margin-bottom:10px">
-            <button type="button" class="seg-btn ${activeSub === 'api' ? 'active' : ''}" data-ob-tab="api">🔑 连接 DeepSeek API</button>
-            <button type="button" class="seg-btn ${activeSub === 'usage' ? 'active' : ''}" data-ob-tab="usage">⚡ 1分钟上手指南</button>
+            <button type="button" class="seg-btn ${activeSub === 'api' ? 'active' : ''}" data-ob-tab="api">连接 DeepSeek API</button>
+            <button type="button" class="seg-btn ${activeSub === 'usage' ? 'active' : ''}" data-ob-tab="usage">1 分钟上手指南</button>
           </div>
           ${activeSub === 'api' ? apiTabHtml : usageTabHtml}
         </div>

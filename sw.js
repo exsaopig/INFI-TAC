@@ -1,9 +1,11 @@
 /**
  * Offline-first Service Worker for INFI-TAC PWA.
- * Caches app shell, vendored pdf.js, N5.3 rules/ITS18 data, and dynamically caches
- * every faction JSON as soon as it is loaded. Never intercepts external DeepSeek API calls.
+ * - App shell (HTML / JS / CSS): Network-First with cache fallback so ES module graphs never
+ *   tear across mismatched versions during upgrades, while remaining 100% offline-capable.
+ * - Data & vendored assets (JSON / pdf.js / icons): Stale-While-Revalidate for instant loads.
+ * - Never intercepts external DeepSeek API calls.
  */
-const CACHE_NAME = 'infi-tac-n53-v20';
+const CACHE_NAME = 'infi-tac-n53-v21';
 
 const CORE_ASSETS = [
   './',
@@ -47,17 +49,40 @@ const CORE_ASSETS = [
   './src/ui/render-settings.js',
 ];
 
+function isAppShellRequest(url) {
+  const p = url.pathname;
+  return (
+    p.endsWith('/') ||
+    p.endsWith('.html') ||
+    p.endsWith('.js') ||
+    p.endsWith('.css') ||
+    p.endsWith('.webmanifest')
+  );
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS)).then(() => self.skipWaiting())
+    caches
+      .open(CACHE_NAME)
+      .then((cache) =>
+        Promise.all(
+          CORE_ASSETS.map((asset) =>
+            fetch(asset, { cache: 'reload' })
+              .then((resp) => (resp.ok ? cache.put(asset, resp) : null))
+              .catch(() => null)
+          )
+        )
+      )
+      .then(() => self.skipWaiting())
   );
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    ).then(() => self.clients.claim())
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
   );
 });
 
@@ -66,10 +91,25 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
-  // Only cache same-origin static assets & faction JSONs; bypass DeepSeek & external APIs
   if (url.origin !== self.location.origin) return;
 
-  // Stale-while-revalidate for faction JSON and core files so offline works instantly
+  // Network-First for HTML / JS / CSS so module exports stay 100% version-consistent
+  if (isAppShellRequest(url)) {
+    event.respondWith(
+      fetch(req)
+        .then((networkResp) => {
+          if (networkResp && networkResp.ok) {
+            const copy = networkResp.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(req, copy));
+          }
+          return networkResp;
+        })
+        .catch(() => caches.match(req))
+    );
+    return;
+  }
+
+  // Stale-While-Revalidate for faction JSONs, rules JSONs, vendor pdf.js, and icons
   event.respondWith(
     caches.match(req).then((cached) => {
       const fetchPromise = fetch(req)

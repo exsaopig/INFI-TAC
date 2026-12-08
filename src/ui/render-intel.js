@@ -1,42 +1,348 @@
 /**
- * Tab 2: Deterministic Intel Dashboard — Hidden Threat Radar, Lieutenant analysis
- * (with Open-Weapon elimination), Hidden Budget & Per-Group Order Gaps,
- * Live Mid-Game Reveal Tracker, and My-List Self-Audit.
+ * Tab 2: Deterministic Intel Dashboard — Sticky Live Budget Ribbon,
+ * 3 focused sub-views (Overview & Lt / Hidden Threat Radar / Live Reveal Tracker),
+ * scannable structured radar rows, and reusable Unit Quick-Inspect Popover.
  */
 
-import { escapeHtml } from './markdown.js';
+import { escapeHtml, splitBilingualUnitName } from './markdown.js';
 import { getFactionData, flattenFactionOptions } from '../data/db.js';
 import { getOptionAvaRemaining, isDeploymentPhaseCombatJump } from '../engine/match-state.js';
 import { analyzeLieutenants } from '../engine/lt-analyzer.js';
 import { buildFactionTacticalIndex, searchFactionUnits } from '../harness/tools.js';
 
-function formatBilingualName(unitName, zhLabel) {
-  if (zhLabel && !unitName.includes(zhLabel)) {
-    return `${zhLabel} · ${unitName}`;
+const BUCKET_META = {
+  hd: { label: '隐藏部署 (HD)', match: (o) => Boolean(o.flags?.hiddenDeploy) },
+  camo: { label: '迷彩 / 渗透', match: (o) => Boolean(o.flags?.camo || o.flags?.seedEmbryo || o.flags?.infiltration) },
+  minelayer: { label: '布雷手 (Minelayer)', match: (o) => Boolean(o.flags?.minelayer) },
+  decoys: { label: '诱饵 / 全息', match: (o) => Boolean(o.flags?.decoy > 0 || o.flags?.holoprojector || o.flags?.holomask) },
+  imp: { label: '冒充刺客 (IMP)', match: (o) => Boolean(o.flags?.impersonation) },
+  deployment_drop: {
+    label: '部署阶段空投桩 (T1产令)',
+    match: (o) => isDeploymentPhaseCombatJump(o.flags, o.unitId),
+  },
+  airborne: {
+    label: '空降 / 伞兵 (AD)',
+    match: (o) => Boolean((o.flags?.combatJump && !isDeploymentPhaseCombatJump(o.flags, o.unitId)) || o.flags?.parachutist),
+  },
+  hidden_lt: { label: '暗面隐蔽尉官', match: (o) => Boolean(o.flags?.lt) },
+  visible_lt: { label: '明面候选尉官', match: (o) => Boolean(o.flags?.lt) },
+};
+
+/**
+ * Distill verbose engine trait strings into crisp, non-wrapping semantic tags for radar rows.
+ */
+function formatRadarTagHtml(rawTag) {
+  const t = String(rawTag || '').trim();
+  if (!t) return '';
+  if (/^HD$/i.test(t)) return '<span class="tag tag-red">HD 隐藏</span>';
+  if (/^IMP/i.test(t) || /Impersonat/i.test(t)) return `<span class="tag tag-red">${escapeHtml(t)}</span>`;
+  if (/^Minelayer\((.+)\)$/i.test(t)) {
+    const inner = t.replace(/^Minelayer\((.+)\)$/i, '$1');
+    const shortMine = inner.split('·')[0].trim();
+    return `<span class="tag tag-amber">开局埋雷 · ${escapeHtml(shortMine)}</span>`;
   }
-  return unitName;
+  if (/^Minelayer/i.test(t)) return '<span class="tag tag-amber">开局埋雷</span>';
+  if (/^Camo/i.test(t)) return `<span class="tag tag-amber">${escapeHtml(t)}</span>`;
+  if (/^Mim-?\d/i.test(t) || /^无拟态/.test(t)) return `<span class="tag tag-cyan">${escapeHtml(t)}</span>`;
+  if (/^(FD\+|Infiltration|Sup\.?\s*Infil|Inf\.?\s*Infil)/i.test(t)) {
+    const label = t === 'Infiltration' ? '渗透 24"' : t;
+    return `<span class="tag tag-cyan">${escapeHtml(label)}</span>`;
+  }
+  if (/Decoy|Holo/i.test(t)) return `<span class="tag tag-cyan">${escapeHtml(t)}</span>`;
+  if (/Combat Jump|Parachutist/i.test(t)) return `<span class="tag tag-green">${escapeHtml(t)}</span>`;
+  return `<span class="tag">${escapeHtml(t)}</span>`;
+}
+
+/**
+ * Reusable Unit Quick-Inspect Bottom Sheet / Modal (used by Intel Radar, Lt list, and Query Filter/Search).
+ */
+export function showUnitInspectPopover({
+  app,
+  factionData,
+  targetList,
+  budget,
+  unitId,
+  groupId = null,
+  bucketKey = '',
+  viewMode = 'enemy',
+}) {
+  document.getElementById('unit-inspect-popover')?.remove();
+  const allFactionOpts = flattenFactionOptions(factionData, {
+    includeMercs: false,
+    includeSpecOps: false,
+    includeTeamOps: true,
+  });
+  let uOpts = allFactionOpts.filter((o) => o.unitId === unitId);
+  if (groupId != null && Number.isFinite(groupId)) {
+    const gFiltered = uOpts.filter((o) => o.groupId === groupId);
+    if (gFiltered.length) uOpts = gFiltered;
+  }
+  if (!uOpts.length) return;
+
+  const rep = uOpts[0];
+  const st = rep.stats || {};
+  const bMeta = BUCKET_META[bucketKey] || null;
+  const isVisibleMode = bucketKey === 'visible_lt' || !budget;
+  const avaRem = budget ? getOptionAvaRemaining(rep, budget, true) : rep.ava;
+  const avaDisp = rep.ava != null && Number(rep.ava) >= 200 ? 'Total' : String(rep.ava ?? '-');
+  const displayName =
+    groupId != null && budget?.multiGroupUnitIds?.has?.(unitId) && rep.optionName && rep.optionName !== rep.unitName
+      ? `${rep.unitName} · ${rep.optionName}`
+      : rep.unitName;
+
+  const alreadyOnTable = (targetList?.entries || []).some(
+    (e) => !e.isPeripheralCompanion && e.unitId === unitId
+  );
+
+  const isAffordable = (o) =>
+    isVisibleMode ||
+    (alreadyOnTable && (bucketKey === 'minelayer' || bucketKey === 'decoys')) ||
+    (o.pts <= budget.remainingPtsMax && o.swc <= budget.remainingSwcMax + 0.01);
+
+  const legalOpts = uOpts.filter(isAffordable);
+  const overBudgetOpts = uOpts.filter((o) => !isAffordable(o));
+
+  legalOpts.sort((a, bOpt) => {
+    const am = bMeta ? (bMeta.match(a) ? 0 : 1) : 0;
+    const bm = bMeta ? (bMeta.match(bOpt) ? 0 : 1) : 0;
+    return am - bm || a.pts - bOpt.pts || a.swc - bOpt.swc;
+  });
+  overBudgetOpts.sort((a, bOpt) => a.pts - bOpt.pts || a.swc - bOpt.swc);
+
+  const formatOptBadges = (o) => {
+    const f = o.flags || {};
+    const tags = [];
+    if (f.lt) tags.push(`<span class="tag tag-red">${f.ltExtra ? `Lt (${escapeHtml(f.ltExtra)})` : 'Lt 尉官'}</span>`);
+    if (f.coc) tags.push('<span class="tag tag-red">CoC</span>');
+    if (f.hiddenDeploy) tags.push('<span class="tag tag-red">HD 桌下</span>');
+    if (f.camo) tags.push(`<span class="tag tag-amber">${f.camoOneUse ? 'Camo(1Use)' : 'Camo'}</span>`);
+    if (f.seedEmbryo) tags.push('<span class="tag tag-amber">Hatching·S2标</span>');
+    if (f.camo || f.seedEmbryo || f.hiddenDeploy) {
+      if ((f.mimetism || 0) <= -6) tags.push('<span class="tag tag-cyan">Mim -6</span>');
+      else if ((f.mimetism || 0) <= -3) tags.push('<span class="tag tag-cyan">Mim -3</span>');
+      else tags.push('<span class="tag tag-green">无拟态(0)</span>');
+    }
+    if (f.minelayer) {
+      const mc = f.minelayerCount || 1;
+      const mlTxt = mc > 1 ? `Minelayer(${mc})` : 'Minelayer';
+      tags.push(`<span class="tag tag-amber">${mlTxt}${f.mines?.length ? ' · 开局埋雷(-3)' : ''}</span>`);
+    } else if ((o.weapons || []).some((w) => /\bmine\b|\bmines\b|cybermine/i.test(w))) {
+      tags.push('<span class="tag">仅持雷武器·不可开局埋</span>');
+    }
+    if (f.decoy > 0) tags.push(`<span class="tag tag-cyan">Decoy(${f.decoy})</span>`);
+    if (f.holoprojector) tags.push('<span class="tag tag-cyan">Holo 3标</span>');
+    if (f.holomask) tags.push('<span class="tag tag-cyan">HoloMask</span>');
+    if (f.impersonation) tags.push(`<span class="tag tag-red">${escapeHtml(f.impersonation)}</span>`);
+    if (f.combatJump) tags.push('<span class="tag tag-cyan">Combat Jump</span>');
+    else if (f.parachutist) tags.push('<span class="tag tag-cyan">Parachutist</span>');
+    if (f.superiorInfil) tags.push('<span class="tag tag-cyan">Sup. Infil</span>');
+    else if (f.inferiorInfil) tags.push('<span class="tag">Inf. Infil</span>');
+    else if (f.infiltration) tags.push('<span class="tag tag-cyan">Infiltration</span>');
+    if (f.fdInches > 0) tags.push(`<span class="tag tag-cyan">FD +${f.fdInches}"</span>`);
+    if (f.tacticalAwareness) tags.push('<span class="tag tag-green">TA +1令</span>');
+    if (f.irregular) tags.push('<span class="tag tag-amber">Irregular</span>');
+    if (f.impetuous) tags.push('<span class="tag tag-amber">Impetuous</span>');
+    if (f.hacker) tags.push('<span class="tag tag-cyan">Hacker</span>');
+    else if (f.specialist) tags.push('<span class="tag tag-green">专家</span>');
+    return tags.join('');
+  };
+
+  const renderOptCard = (o, { isOver = false } = {}) => {
+    const roleMatch = Boolean(bMeta && bMeta.match(o));
+    const extraSkills = [
+      ...(o.optionSkills || []),
+      ...(o.equip || []).filter((eq) => !(rep.baseEquip || []).includes(eq)),
+    ];
+    return `
+      <div class="popover-opt-card ${isOver ? 'opt-over' : roleMatch ? 'opt-highlight' : ''}">
+        <div class="row-between" style="gap:8px; align-items:flex-start">
+          <div style="min-width:0; flex:1">
+            <div style="font-size:13.5px; font-weight:800; color:var(--text-strong)">
+              ${escapeHtml(o.optionName)}
+              ${!isOver && roleMatch && bMeta ? `<span class="tag tag-cyan" style="margin-left:5px">${escapeHtml(bMeta.label)}</span>` : ''}
+            </div>
+            <div class="unit-weapons" style="margin-top:4px">
+              <strong style="color:var(--text-strong)">武器：</strong>${escapeHtml((o.weapons || []).join('、') || '无')}
+            </div>
+            ${
+              extraSkills.length
+                ? `<div class="unit-meta" style="margin-top:3px"><strong>技能/装备：</strong>${escapeHtml(extraSkills.join(' · '))}</div>`
+                : ''
+            }
+          </div>
+          <div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px; flex-shrink:0">
+            <span class="pill ${isOver ? 'pill-muted' : 'pill-amber'}">${o.pts} PT / ${o.swc} SWC</span>
+            ${
+              viewMode === 'enemy' && !isVisibleMode
+                ? `<button type="button" class="btn btn-xs btn-primary" data-pop-reveal="${o.unitId}:${o.groupId}:${o.optionId}">+ 登记翻开</button>`
+                : ''
+            }
+          </div>
+        </div>
+        <div class="tag-row">${formatOptBadges(o)}</div>
+      </div>
+    `;
+  };
+
+  const statPairs = [
+    ['MOV', st.mov ?? '-'],
+    ['CC', st.cc ?? '-'],
+    ['BS', st.bs ?? '-'],
+    ['PH', st.ph ?? '-'],
+    ['WIP', st.wip ?? '-'],
+    ['ARM', st.arm ?? '-'],
+    ['BTS', st.bts ?? '-'],
+    [st.str ? 'STR' : 'W', st.w ?? '-'],
+    ['S', rep.flags?.seedEmbryo ? '0(S2)' : (st.s ?? '-')],
+  ];
+
+  const backdrop = document.createElement('div');
+  backdrop.id = 'unit-inspect-popover';
+  backdrop.className = 'unit-popover-backdrop';
+  backdrop.innerHTML = `
+    <div class="unit-popover-sheet" role="dialog" aria-modal="true" aria-label="${escapeHtml(displayName)}">
+      <div class="unit-popover-head">
+        <div class="row-between" style="align-items:flex-start">
+          <div style="min-width:0; flex:1">
+            <div style="font-size:15.5px; font-weight:800; color:var(--text-strong)">${escapeHtml(displayName)}</div>
+            <div class="muted" style="margin-top:2px">
+              ${escapeHtml(rep.type || '')} · AVA ${escapeHtml(avaDisp)}${budget ? `（余 ${avaRem}）` : ''}
+              ${!isVisibleMode && budget ? ` · 剩余上限 <strong style="color:var(--text-strong)">${budget.remainingPtsMax} PT / ${budget.remainingSwcMax} SWC</strong>` : ''}
+            </div>
+          </div>
+          <button type="button" class="modal-close" id="btn-close-unit-pop" aria-label="关闭">✕</button>
+        </div>
+        <div class="stat-grid">
+          ${statPairs.map(([k, v]) => `<div class="stat-cell"><div class="stat-k">${k}</div><div class="stat-v">${escapeHtml(String(v))}</div></div>`).join('')}
+        </div>
+        ${
+          rep.baseSkills?.length || rep.baseEquip?.length
+            ? `<div class="unit-meta" style="margin-top:8px">
+                ${rep.baseSkills?.length ? `<strong style="color:var(--text-strong)">基础技能：</strong>${escapeHtml(rep.baseSkills.join(' · '))}` : ''}
+                ${rep.baseSkills?.length && rep.baseEquip?.length ? '<br>' : ''}
+                ${rep.baseEquip?.length ? `<strong style="color:var(--text-strong)">基础装备：</strong>${escapeHtml(rep.baseEquip.join(' · '))}` : ''}
+              </div>`
+            : ''
+        }
+      </div>
+      <div class="unit-popover-body">
+        <div class="section-label" style="margin-top:0">
+          ${
+            isVisibleMode
+              ? `全部官方配置 (${legalOpts.length})`
+              : `当前剩余预算内理论可选配置 (${legalOpts.length} / ${uOpts.length})`
+          }
+        </div>
+        ${
+          legalOpts.length
+            ? legalOpts.map((o) => renderOptCard(o, { isOver: false })).join('')
+            : `<div class="alert alert-warn">在当前估算剩余预算（≤${budget.remainingPtsMax} PT / ≤${budget.remainingSwcMax} SWC）下无可选配置；如明面分估算偏高，可展开下方超预算档查看。</div>`
+        }
+        ${
+          overBudgetOpts.length
+            ? `<details style="margin-top:8px">
+                <summary>超出当前剩余预算 / SWC 的配置 (${overBudgetOpts.length})</summary>
+                <div style="margin-top:6px">${overBudgetOpts.map((o) => renderOptCard(o, { isOver: true })).join('')}</div>
+              </details>`
+            : ''
+        }
+      </div>
+    </div>
+  `;
+
+  const closePop = () => {
+    backdrop.remove();
+    document.removeEventListener('keydown', onEsc);
+  };
+  const onEsc = (e) => {
+    if (e.key === 'Escape') closePop();
+  };
+  backdrop.addEventListener('click', (e) => {
+    if (e.target === backdrop) closePop();
+  });
+  backdrop.querySelector('#btn-close-unit-pop')?.addEventListener('click', closePop);
+  document.addEventListener('keydown', onEsc);
+
+  backdrop.querySelectorAll('[data-pop-reveal]').forEach((rbtn) => {
+    rbtn.addEventListener('click', () => {
+      const [uid, gid, oid] = rbtn.dataset.popReveal.split(':').map(Number);
+      const hit = allFactionOpts.find((o) => o.unitId === uid && o.groupId === gid && o.optionId === oid);
+      if (!hit) return;
+      const offTableAtStart = Boolean(
+        (hit.flags?.combatJump && !isDeploymentPhaseCombatJump(hit.flags, hit.unitId)) ||
+          hit.flags?.parachutist ||
+          (hit.flags?.hiddenDeploy && !hit.flags?.camo)
+      );
+      app.state.enemyRevealed = [
+        ...(app.state.enemyRevealed || []),
+        {
+          id: `rev_${Date.now()}`,
+          unitId: hit.unitId,
+          unitName: hit.unitName,
+          groupId: hit.groupId,
+          optionId: hit.optionId,
+          optionName: `${hit.optionName} (${(hit.weapons || []).slice(0, 2).join(', ')})`,
+          isFuzzy: false,
+          status: 'confirmed',
+          pts: hit.pts,
+          ptsMin: hit.pts,
+          ptsMax: hit.pts,
+          swc: hit.swc,
+          swcMin: hit.swc,
+          swcMax: hit.swc,
+          offTableAtStart,
+          flags: hit.flags,
+          note: '暗棋速查登记',
+          timestamp: Date.now(),
+        },
+      ];
+      closePop();
+      app.saveState();
+      app.toast(`已精确登记：${hit.unitName} (-${hit.pts} PT / -${hit.swc} SWC)`);
+      app.render();
+    });
+  });
+
+  document.body.appendChild(backdrop);
 }
 
 function renderRadarBucket(title, badgeCls, items, bucketKey) {
   if (!items || !items.length) return '';
+
   const renderRow = (u) => {
     const gidAttr = u.groupId != null ? String(u.groupId) : '';
-    return `• <button type="button" class="unit-inspect-link" data-inspect-unit="${u.unitId}:${gidAttr}" data-inspect-bucket="${escapeHtml(bucketKey)}">${escapeHtml(u.unitName)}<span class="unit-inspect-hint"> ▾</span></button> <span class="muted">(${u.ptsRange}pt/${u.swcRange}swc · AVA余${u.avaRemaining} · S${u.s ?? '-'})</span> ${escapeHtml(u.tags.join(' / '))}`;
+    const tagsHtml = (u.tags || []).slice(0, 5).map(formatRadarTagHtml).filter(Boolean).join('');
+    return `
+      <button type="button" class="radar-row" data-inspect-unit="${u.unitId}:${gidAttr}" data-inspect-bucket="${escapeHtml(bucketKey)}">
+        <div class="radar-row-top">
+          <div class="radar-row-name">${escapeHtml(u.unitName)}</div>
+          <div class="radar-row-cost">${escapeHtml(u.ptsRange)} PT · ${escapeHtml(u.swcRange)} SWC</div>
+        </div>
+        <div class="radar-row-sub">
+          <div class="tag-row" style="margin-top:0; flex:1">
+            <span class="tag">S${u.s ?? '-'} · AVA余${u.avaRemaining}</span>
+            ${tagsHtml}
+          </div>
+          <span class="radar-row-chevron" aria-hidden="true">›</span>
+        </div>
+      </button>
+    `;
   };
-  const headRows = items.slice(0, 6).map(renderRow).join('<br>');
+
+  const headRows = items.slice(0, 6).map(renderRow).join('');
   const extraRows =
     items.length > 6
-      ? `<details style="margin-top:4px"><summary style="font-size:11px; color:var(--text-dim)">展开其余 ${items.length - 6} 类暗棋</summary><div style="margin-top:4px">${items.slice(6).map(renderRow).join('<br>')}</div></details>`
+      ? `<details style="margin-top:6px"><summary>展开其余 ${items.length - 6} 类单位</summary><div style="margin-top:6px">${items.slice(6).map(renderRow).join('')}</div></details>`
       : '';
+
   return `
-    <div class="unit-item">
-      <div class="row-between" style="margin-bottom:4px">
-        <span class="pill ${badgeCls}">${escapeHtml(title)} (${items.length})</span>
+    <div class="radar-bucket">
+      <div class="radar-bucket-head">
+        <span class="pill ${badgeCls}">${escapeHtml(title)}</span>
+        <span class="muted">${items.length} 类</span>
       </div>
-      <div style="font-size:12px; color:#cbd5e1; line-height:1.65">
-        ${headRows}
-        ${extraRows}
-      </div>
+      ${headRows}
+      ${extraRows}
     </div>
   `;
 }
@@ -44,6 +350,7 @@ function renderRadarBucket(title, badgeCls, items, bucketKey) {
 export async function renderIntelTab(container, app) {
   const { state, uiState } = app;
   const viewMode = uiState.intelMode || 'enemy'; // 'enemy' | 'self_audit'
+  const subTab = uiState.intelSubTab || 'overview'; // 'overview' | 'radar' | 'reveal'
   const targetList = viewMode === 'enemy' ? state.enemyList : state.myList;
 
   if (!targetList || !targetList.factionId) {
@@ -52,14 +359,14 @@ export async function renderIntelTab(container, app) {
         <button class="seg-btn ${viewMode === 'enemy' ? 'active' : ''}" data-imode="enemy">敌方暗表情报</button>
         <button class="seg-btn ${viewMode === 'self_audit' ? 'active' : ''}" data-imode="self_audit">己方尉官自检</button>
       </div>
-      <div class="card" style="text-align:center; padding:28px 14px">
-        <div style="font-size:15px; font-weight:700; margin-bottom:6px">
+      <div class="card" style="text-align:center; padding:32px 16px">
+        <div style="font-size:16px; font-weight:800; color:var(--text-strong); margin-bottom:6px">
           ${viewMode === 'enemy' ? '尚未导入敌方暗表' : '尚未导入己方军表'}
         </div>
-        <div class="muted" style="margin-bottom:14px">
+        <div class="muted" style="margin-bottom:16px">
           导入图片 PDF / 文字 PDF / Army Code 后，本页秒出开局必防暗棋、尉官排查与令数缺口。
         </div>
-        <button class="btn btn-primary" id="btn-go-import">去导入军表</button>
+        <button class="btn btn-primary" id="btn-go-import">前往导表</button>
       </div>
     `;
     container.querySelectorAll('[data-imode]').forEach((b) =>
@@ -91,7 +398,6 @@ export async function renderIntelTab(container, app) {
       ? buildFactionTacticalIndex(factionData, state.enemyList, state.enemyRevealed, obsOrders)
       : null;
 
-  // Map unitId -> zhLabel from imported PDF for crisp bilingual display
   const zhByUnitId = new Map();
   for (const e of targetList.entries || []) {
     if (e.unitId != null && e.zhLabel && !zhByUnitId.has(e.unitId)) {
@@ -102,10 +408,31 @@ export async function renderIntelTab(container, app) {
   const b = analysis.budget;
   const ptsStr = b.remainingPtsMin === b.remainingPtsMax ? `${b.remainingPtsMax}` : `${b.remainingPtsMin}~${b.remainingPtsMax}`;
   const swcStr = b.remainingSwcMin === b.remainingSwcMax ? `${b.remainingSwcMax}` : `${b.remainingSwcMin}~${b.remainingSwcMax}`;
-  const groupGapStr = (b.groupGaps || [])
+  const isBlindT1 = b.turnObservationMode === 'going_first_blind' && b.orderGapSource === 'none';
+
+  const groupGapPills = (b.groupGaps || [])
     .filter((g) => g.effectiveOrderTotal != null)
-    .map((g) => `G${g.groupNo}:明${g.visibleCount}/令${g.effectiveOrderTotal}${g.gap > 0 ? `(藏${g.gap})` : ''}`)
-    .join(' · ');
+    .map(
+      (g) =>
+        `<span class="tag ${g.gap > 0 ? 'tag-amber' : ''}">G${g.groupNo} 明${g.visibleCount}/令${g.effectiveOrderTotal}${g.gap > 0 ? ` · 藏${g.gap}` : ''}</span>`
+    )
+    .join('');
+
+  // Count distinct dark-piece threats for the Radar tab badge
+  const radarUniqueIds = new Set();
+  if (radar) {
+    [
+      radar.hiddenDeployment,
+      radar.camoAndInfil,
+      radar.minelayers,
+      radar.decoysAndHolo,
+      radar.impersonators,
+      radar.deploymentPhaseDrops,
+      radar.airborne,
+    ].forEach((arr) => (arr || []).forEach((u) => radarUniqueIds.add(u.unitId)));
+  }
+  const radarCount = radarUniqueIds.size;
+  const revealedCount = state.enemyRevealed?.length || 0;
 
   const tierPill = (tier) => {
     if (tier === 'high') return '<span class="pill pill-red">高疑似</span>';
@@ -115,29 +442,41 @@ export async function renderIntelTab(container, app) {
 
   const visibleLtHtml = analysis.visibleCandidates.length
     ? analysis.visibleCandidates
-        .map(
-          (c) => `
+        .map((c) => {
+          const { primary, secondary } = splitBilingualUnitName(c.unitName, zhByUnitId.get(c.unitId));
+          return `
         <div class="unit-item">
-          <div class="row-between">
-            <div class="unit-name">
-              <button type="button" class="unit-inspect-link" data-inspect-unit="${c.unitId}:" data-inspect-bucket="visible_lt">${escapeHtml(formatBilingualName(c.unitName, zhByUnitId.get(c.unitId)))}<span class="unit-inspect-hint"> ▾</span></button>
-              <span class="muted">×${c.countOnTable} · G${c.groupNos.join('/G')}</span>
+          <div class="row-between" style="align-items:flex-start">
+            <div style="min-width:0; flex:1">
+              <div class="unit-name">
+                <button type="button" class="unit-inspect-link" data-inspect-unit="${c.unitId}:" data-inspect-bucket="visible_lt">${escapeHtml(primary)}<span class="unit-inspect-hint"> ▾</span></button>
+              </div>
+              <div class="unit-subname">
+                ${secondary ? `${escapeHtml(secondary)} · ` : ''}×${c.countOnTable} · G${c.groupNos.join('/G')} · ${c.ptsRange} PT · 最低 ${c.minSwc} SWC
+              </div>
             </div>
             ${tierPill(c.tier)}
           </div>
-          <div class="unit-meta">${c.ptsRange} PTS · 最低 ${c.minSwc} SWC · ${escapeHtml(c.reasons.join('；'))}</div>
-          <div class="unit-weapons">
+          <div class="unit-meta" style="color:var(--text-secondary)">${escapeHtml(c.reasons.join('；'))}</div>
+          <div class="loadout-list">
             ${c.ltOptions
               .slice(0, 3)
               .map(
-                (o) =>
-                  `${escapeHtml(o.optionName)} (${o.pts}pt/${o.swc}swc${o.ltExtra ? ', ' + escapeHtml(o.ltExtra) : ''})`
+                (o) => `
+              <div class="loadout-row">
+                <span class="loadout-price">${o.pts}pt / ${o.swc}</span>
+                <div class="loadout-body">
+                  <span class="loadout-opt-title">${escapeHtml(o.optionName)}</span>
+                  ${o.ltExtra ? `<span class="loadout-role-tags"> · ${escapeHtml(o.ltExtra)}</span>` : ''}
+                </div>
+              </div>
+            `
               )
-              .join(' | ')}
+              .join('')}
           </div>
         </div>
-      `
-        )
+      `;
+        })
         .join('')
     : '<div class="alert alert-high">明面没有任何可选尉官单位 → <strong>尉官 100% 藏在暗处</strong>（迷彩标记 / 全息伪装 / 未亮出模型）！</div>';
 
@@ -145,15 +484,18 @@ export async function renderIntelTab(container, app) {
     ? analysis.hiddenCandidates
         .map(
           (h) => `
-        <div class="unit-item">
-          <div class="row-between">
-            <div class="unit-name">
-              <button type="button" class="unit-inspect-link" data-inspect-unit="${h.unitId}:" data-inspect-bucket="hidden_lt">${escapeHtml(h.unitName)}<span class="unit-inspect-hint"> ▾</span></button>
-            </div>
-            <span class="pill ${h.isStealthLt ? 'pill-amber' : 'pill-muted'}">${h.minPts}+ PTS / ${h.minSwc} SWC</span>
+        <button type="button" class="radar-row" data-inspect-unit="${h.unitId}:" data-inspect-bucket="hidden_lt">
+          <div class="radar-row-top">
+            <div class="radar-row-name">${escapeHtml(h.unitName)}</div>
+            <div class="radar-row-cost">${h.minPts}+ PT · ${h.minSwc} SWC</div>
           </div>
-          <div class="unit-meta">${escapeHtml(h.stealthTags.join(' · ') || '未亮出单位')}</div>
-        </div>
+          <div class="radar-row-sub">
+            <div class="tag-row" style="margin-top:0">
+              ${(h.stealthTags || []).map((t) => `<span class="tag ${h.isStealthLt ? 'tag-amber' : ''}">${escapeHtml(t)}</span>`).join('') || '<span class="tag">未亮出单位</span>'}
+            </div>
+            <span class="radar-row-chevron" aria-hidden="true">›</span>
+          </div>
+        </button>
       `
         )
         .join('')
@@ -173,13 +515,13 @@ export async function renderIntelTab(container, app) {
 
   const radarBucketsHtml = radar
     ? [
-        renderRadarBucket('🔴 隐藏部署 (HD 伏兵)', 'pill-red', radar.hiddenDeployment, 'hd'),
-        renderRadarBucket('🟡 迷彩 / 渗透单位', 'pill-amber', radar.camoAndInfil, 'camo'),
-        renderRadarBucket('🟠 布雷手 (Minelayer)', 'pill-amber', radar.minelayers, 'minelayer'),
-        renderRadarBucket('🟣 诱饵 Decoy / 全息 Holo', 'pill-cyan', radar.decoysAndHolo, 'decoys'),
-        renderRadarBucket('🔴 冒充刺客 (IMP)', 'pill-red', radar.impersonators, 'imp'),
-        renderRadarBucket('📡 部署阶段空投桩 (T1产令)', 'pill-green', radar.deploymentPhaseDrops, 'deployment_drop'),
-        renderRadarBucket('🔵 空降 / 伞兵 (AD)', 'pill-cyan', radar.airborne, 'airborne'),
+        renderRadarBucket('隐藏部署 (HD 伏兵)', 'pill-red', radar.hiddenDeployment, 'hd'),
+        renderRadarBucket('迷彩 / 渗透单位', 'pill-amber', radar.camoAndInfil, 'camo'),
+        renderRadarBucket('布雷手 (Minelayer)', 'pill-amber', radar.minelayers, 'minelayer'),
+        renderRadarBucket('诱饵 Decoy / 全息 Holo', 'pill-cyan', radar.decoysAndHolo, 'decoys'),
+        renderRadarBucket('冒充刺客 (IMP)', 'pill-red', radar.impersonators, 'imp'),
+        renderRadarBucket('部署阶段空投桩 (T1产令)', 'pill-green', radar.deploymentPhaseDrops, 'deployment_drop'),
+        renderRadarBucket('空降 / 伞兵 (AD)', 'pill-cyan', radar.airborne, 'airborne'),
       ]
         .filter(Boolean)
         .join('')
@@ -200,22 +542,21 @@ export async function renderIntelTab(container, app) {
   const isHiddenOpt = (o) =>
     Boolean(
       o.flags?.camo ||
-      o.flags?.hiddenDeploy ||
-      o.flags?.combatJump ||
-      o.flags?.parachutist ||
-      o.flags?.holomask ||
-      o.flags?.holoprojector ||
-      o.flags?.impersonation ||
-      o.flags?.seedEmbryo
+        o.flags?.hiddenDeploy ||
+        o.flags?.combatJump ||
+        o.flags?.parachutist ||
+        o.flags?.holomask ||
+        o.flags?.holoprojector ||
+        o.flags?.impersonation ||
+        o.flags?.seedEmbryo
     );
 
   const buildRevealPickerHtml = async (kw) => {
     const cleanKw = String(kw || '').trim();
     let units = [];
     if (cleanKw) {
-      units = (await searchFactionUnits(factionData, cleanKw)).slice(0, 18);
+      units = (await searchFactionUnits(factionData, cleanKw)).slice(0, 20);
     } else {
-      // Show ALL hidden/stealth/airborne units of the enemy faction grouped by unit (never cut off Lei Gong!)
       const seen = new Map();
       for (const o of allEnemyOpts) {
         if (!isHiddenOpt(o)) continue;
@@ -228,11 +569,11 @@ export async function renderIntelTab(container, app) {
           });
         }
       }
-      units = [...seen.values()].sort((a, b) => a.unitName.localeCompare(b.unitName));
+      units = [...seen.values()].sort((a, bOpt) => a.unitName.localeCompare(bOpt.unitName));
     }
 
     if (!units.length) {
-      return '<div class="muted" style="padding:8px 2px">未搜到匹配单位。可直接点上方「💬 口头让 DeepSeek 登记」用中文绰号登记！</div>';
+      return '<div class="muted" style="padding:10px 2px">未搜到匹配单位。可直接点右侧「口头登记」用中文绰号告诉 AI！</div>';
     }
 
     return units
@@ -246,54 +587,60 @@ export async function renderIntelTab(container, app) {
         const sMax = Math.max(...defOpts.map((x) => x.swc));
         const allMin = Math.min(...allUOpts.map((x) => x.pts));
         const allMax = Math.max(...allUOpts.map((x) => x.pts));
-        const defPtsStr = pMin === pMax ? `${pMin}pt` : `${pMin}~${pMax}pt`;
-        const defSwcStr = sMin === sMax ? `${sMin}swc` : `${sMin}~${sMax}swc`;
+        const defPtsStr = pMin === pMax ? `${pMin} PT` : `${pMin}~${pMax} PT`;
+        const defSwcStr = sMin === sMax ? `${sMin} SWC` : `${sMin}~${sMax} SWC`;
         const tagSet = new Set();
         for (const o of allUOpts) {
           if (o.flags?.combatJump) tagSet.add('Combat Jump');
           else if (o.flags?.parachutist) tagSet.add('Parachutist');
           if (o.flags?.hiddenDeploy) tagSet.add('HD');
           if (o.flags?.camo) tagSet.add('Camo');
-          if (o.flags?.infiltration) tagSet.add('Infil');
-          if (o.flags?.minelayer && o.flags?.mines?.length) tagSet.add('Minelayer');
+          if (o.flags?.infiltration) tagSet.add('渗透');
+          if (o.flags?.minelayer && o.flags?.mines?.length) tagSet.add('布雷');
           if (o.flags?.holomask) tagSet.add('HoloMask');
           if (o.flags?.holoprojector) tagSet.add('Holo');
           if (o.flags?.impersonation) tagSet.add(o.flags.impersonation);
         }
-        const tagStr = [...tagSet].slice(0, 4).join(' / ');
+        const tagHtml = [...tagSet].slice(0, 4).map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join('');
         const showWideBtn = hidOpts.length > 0 && hidOpts.length < allUOpts.length && (allMin !== pMin || allMax !== pMax);
 
         return `
           <div class="unit-item">
-            <div class="row-between" style="gap:6px">
-              <div style="min-width:0">
-                <div class="unit-name" style="font-size:12px">${escapeHtml(u.unitName)}</div>
-                <div class="unit-meta">${tagStr ? `${escapeHtml(tagStr)} · ` : ''}<strong>${defPtsStr} / ${defSwcStr}</strong>${defOpts.length > 1 ? ` (${defOpts.length}种隐蔽/空降配置)` : ''}</div>
+            <div class="row-between" style="align-items:flex-start">
+              <div style="min-width:0; flex:1">
+                <div class="unit-name">
+                  <button type="button" class="unit-inspect-link" data-inspect-unit="${u.unitId}:" data-inspect-bucket="camo">${escapeHtml(u.unitName)}<span class="unit-inspect-hint"> ▾</span></button>
+                </div>
+                <div class="unit-meta">
+                  <strong style="color:var(--text-strong)">${defPtsStr} · ${defSwcStr}</strong>${defOpts.length > 1 ? ` · ${defOpts.length} 种隐蔽配置` : ''}
+                </div>
+                ${tagHtml ? `<div class="tag-row">${tagHtml}</div>` : ''}
               </div>
-              <button class="btn btn-sm btn-primary" data-add-fuzzy="${u.unitId}:hidden" style="white-space:nowrap">${defOpts.length > 1 ? '+ 模糊范围' : '+ 登记'}</button>
+              <button class="btn btn-sm btn-primary" data-add-fuzzy="${u.unitId}:hidden">${defOpts.length > 1 ? '+ 模糊占位' : '+ 登记'}</button>
             </div>
-            <details style="margin-top:4px">
-              <summary style="font-size:11px; color:var(--text-dim)">展开全部 ${allUOpts.length} 种具体配置${showWideBtn ? `（全范围 ${allMin}~${allMax}pt）` : ''}</summary>
-              <div style="margin-top:5px; padding-left:4px">
+            <details style="margin-top:7px">
+              <summary>展开全部 ${allUOpts.length} 种精确配置${showWideBtn ? `（全范围 ${allMin}~${allMax} PT）` : ''}</summary>
+              <div class="loadout-list">
                 ${
                   showWideBtn
-                    ? `<div class="row-between" style="padding:3px 0; border-bottom:1px dashed rgba(148,163,184,0.2)">
-                        <span style="font-size:11px; color:#fbbf24">全配置模糊占位（含非隐蔽/FTO：${allMin}~${allMax}pt）</span>
-                        <button class="btn btn-sm" data-add-fuzzy="${u.unitId}:all">+ 全范围</button>
+                    ? `<div class="loadout-row" style="align-items:center">
+                        <div class="loadout-body" style="color:var(--amber); font-weight:700">全配置模糊占位（含非隐蔽：${allMin}~${allMax} PT）</div>
+                        <button class="btn btn-xs" data-add-fuzzy="${u.unitId}:all">+ 全范围</button>
                       </div>`
                     : ''
                 }
                 ${allUOpts
                   .map(
                     (o) => `
-                  <div class="row-between" style="padding:3px 0; gap:6px; border-bottom:1px solid rgba(148,163,184,0.08)">
-                    <div style="font-size:11px; min-width:0; color:#cbd5e1">
-                      <strong>${escapeHtml(o.optionName)}</strong> · ${o.pts}pt/${o.swc}swc
-                      ${o.flags?.parachutist ? ' [伞降]' : o.flags?.combatJump ? ' [突降]' : ''}
-                      ${o.flags?.minelayer ? ' [布雷]' : ''}${o.flags?.lt ? ' [Lt]' : ''}${o.flags?.coc ? ' [CoC]' : ''}
-                      <div class="muted" style="font-size:10px">${escapeHtml((o.weapons || []).slice(0, 3).join(', '))}</div>
+                  <div class="loadout-row" style="align-items:center">
+                    <span class="loadout-price">${o.pts}pt / ${o.swc}</span>
+                    <div class="loadout-body">
+                      <span class="loadout-opt-title">${escapeHtml(o.optionName)}</span>
+                      ${o.flags?.parachutist ? ' <span class="loadout-role-tags">伞降</span>' : o.flags?.combatJump ? ' <span class="loadout-role-tags">突降</span>' : ''}
+                      ${o.flags?.minelayer ? ' <span class="loadout-role-tags">布雷</span>' : ''}${o.flags?.lt ? ' <span class="loadout-role-tags">Lt</span>' : ''}${o.flags?.coc ? ' <span class="loadout-role-tags">CoC</span>' : ''}
+                      <div class="muted" style="font-size:12px">${escapeHtml((o.weapons || []).slice(0, 3).join(' · '))}</div>
                     </div>
-                    <button class="btn btn-sm" data-add-reveal="${o.unitId}:${o.groupId}:${o.optionId}" style="white-space:nowrap">+ 精确</button>
+                    <button class="btn btn-xs btn-tinted" data-add-reveal="${o.unitId}:${o.groupId}:${o.optionId}">+ 精确</button>
                   </div>
                 `
                   )
@@ -307,7 +654,8 @@ export async function renderIntelTab(container, app) {
   };
 
   const revealSearch = uiState.revealSearch || '';
-  const revealPickerHtml = viewMode === 'enemy' ? await buildRevealPickerHtml(revealSearch) : '';
+  const revealPickerHtml =
+    viewMode === 'enemy' && subTab === 'reveal' ? await buildRevealPickerHtml(revealSearch) : '';
 
   const revealedListHtml =
     viewMode === 'enemy' && state.enemyRevealed?.length
@@ -323,36 +671,42 @@ export async function renderIntelTab(container, app) {
                 : `${r.swcMin ?? r.swc}`;
             const badge =
               r.status === 'suspected'
-                ? '<span class="pill pill-amber">疑似占位</span>'
+                ? '<span class="tag tag-amber">疑似占位</span>'
                 : r.isFuzzy
-                  ? '<span class="pill pill-amber">模糊范围</span>'
-                  : '<span class="pill pill-green">精确</span>';
+                  ? '<span class="tag tag-amber">模糊范围</span>'
+                  : '<span class="tag tag-green">已确认</span>';
             const unitOpts = r.isFuzzy ? optsByUnitId.get(r.unitId) || [] : [];
             return `
           <div class="unit-item">
-            <div class="row-between" style="gap:6px">
-              <div style="min-width:0">
+            <div class="row-between" style="align-items:flex-start">
+              <div style="min-width:0; flex:1">
                 <div class="unit-name">${escapeHtml(r.unitName)} ${badge}</div>
                 <div class="unit-meta">
-                  <strong>${pStr} PTS / ${sStr} SWC</strong>
-                  ${r.offTableAtStart ? ' · <span style="color:var(--cyan)">首回合天上/桌下</span>' : ''}
-                  ${r.optionName ? ` · ${escapeHtml(r.optionName)}` : ''}
-                  ${r.note ? ` · ${escapeHtml(r.note)}` : ''}
+                  <strong style="color:var(--text-strong)">${pStr} PT · ${sStr} SWC</strong>
+                  ${r.offTableAtStart ? ' · <span style="color:var(--cyan); font-weight:700">首回合天上/桌下</span>' : ''}
                 </div>
+                ${
+                  r.optionName || r.note
+                    ? `<div class="unit-weapons">${escapeHtml([r.optionName, r.note].filter(Boolean).join(' · '))}</div>`
+                    : ''
+                }
               </div>
-              <button class="btn btn-sm btn-danger" data-rm-reveal="${idx}">撤销</button>
+              <button class="btn btn-xs btn-danger" data-rm-reveal="${idx}">撤销</button>
             </div>
             ${
               r.isFuzzy && unitOpts.length
-                ? `<details style="margin-top:4px">
-                    <summary style="font-size:11px; color:var(--cyan)">确认武器后点此细化为精确配置 (${unitOpts.length})</summary>
-                    <div style="margin-top:4px">
+                ? `<details style="margin-top:6px">
+                    <summary style="color:var(--cyan)">确认武器后细化为精确配置 (${unitOpts.length})</summary>
+                    <div class="loadout-list">
                       ${unitOpts
                         .map(
                           (o) => `
-                        <div class="row-between" style="padding:3px 0; gap:6px">
-                          <span style="font-size:11px; color:#cbd5e1">${escapeHtml(o.optionName)} (${o.pts}pt/${o.swc}swc) · ${escapeHtml((o.weapons || []).slice(0, 3).join(', '))}</span>
-                          <button class="btn btn-sm btn-primary" data-refine-reveal="${idx}:${o.groupId}:${o.optionId}">确认</button>
+                        <div class="loadout-row" style="align-items:center">
+                          <span class="loadout-price">${o.pts}pt / ${o.swc}</span>
+                          <div class="loadout-body">
+                            <span class="loadout-opt-title">${escapeHtml(o.optionName)}</span> · ${escapeHtml((o.weapons || []).slice(0, 3).join(', '))}
+                          </div>
+                          <button class="btn btn-xs btn-primary" data-refine-reveal="${idx}:${o.groupId}:${o.optionId}">确认</button>
                         </div>
                       `
                         )
@@ -365,215 +719,292 @@ export async function renderIntelTab(container, app) {
         `;
           })
           .join('')
-      : '<div class="muted">翻开迷彩 / 空降落地 / 想先模糊占位算分时，可在下方搜中英文一键登记，或直接去「快问」口头告诉 DeepSeek。</div>';
+      : '<div class="muted">翻开迷彩、空降落地或想模糊占位算分时，在下方直接搜索登记即可实时扣除剩余预算。</div>';
 
-  container.innerHTML = `
-    <div class="seg-bar">
-      <button class="seg-btn ${viewMode === 'enemy' ? 'active' : ''}" data-imode="enemy">敌方暗表情报</button>
-      <button class="seg-btn ${viewMode === 'self_audit' ? 'active' : ''}" data-imode="self_audit">己方尉官自检</button>
-    </div>
+  // Compact collapsible Orders strip (only takes 1 crisp row when empty!)
+  const buildOrdersStripHtml = () => {
+    const hasAnyOrder =
+      obsOrders?.total != null ||
+      obsOrders?.g1 != null ||
+      obsOrders?.g2 != null ||
+      obsOrders?.ltOrders != null ||
+      obsOrders?.tacAware != null ||
+      obsOrders?.impetuous != null ||
+      obsOrders?.irregular != null;
 
+    const summaryPills = [];
+    if (obsOrders?.total != null) summaryPills.push(`<span class="pill pill-cyan">主令 ${obsOrders.total}</span>`);
+    if (obsOrders?.g1 != null) summaryPills.push(`<span class="tag">G1:${obsOrders.g1}</span>`);
+    if (obsOrders?.g2 != null) summaryPills.push(`<span class="tag">G2:${obsOrders.g2}</span>`);
+    if (obsOrders?.ltOrders != null) summaryPills.push(`<span class="pill pill-red">尉官令 ×${obsOrders.ltOrders}</span>`);
+    if (obsOrders?.tacAware != null) summaryPills.push(`<span class="pill pill-cyan">TA ×${obsOrders.tacAware}</span>`);
+    if (obsOrders?.impetuous != null) summaryPills.push(`<span class="pill pill-amber">鲁莽 ×${obsOrders.impetuous}</span>`);
+    if (obsOrders?.irregular != null) summaryPills.push(`<span class="pill pill-amber">不规则 ×${obsOrders.irregular}</span>`);
+
+    const insightsHtml = (b.specialOrderInsights || [])
+      .map(
+        (i) =>
+          `<div class="alert alert-${i.level === 'high' ? 'high' : i.level === 'warn' ? 'warn' : 'info'}" style="margin-top:8px"><strong>${escapeHtml(i.title)}</strong><br>${escapeHtml(i.detail)}</div>`
+      )
+      .join('');
+
+    return `
+      <div class="order-strip">
+        <div class="row-between">
+          <div style="min-width:0; flex:1">
+            <div style="font-size:13.5px; font-weight:800; color:var(--text-strong)">对手桌面实测令数</div>
+            ${
+              hasAnyOrder
+                ? `<div class="row-wrap" style="margin-top:5px">${summaryPills.join('')}</div>`
+                : '<div class="muted" style="margin-top:2px">先手 T1 看不到可不填；后手看令池后点右侧录入</div>'
+            }
+          </div>
+          <div class="row" style="gap:6px; flex-shrink:0">
+            ${hasAnyOrder ? '<button class="btn btn-xs btn-ghost" id="btn-clear-orders">清空</button>' : ''}
+            <button class="btn btn-sm ${uiState.ordersDrawerOpen ? '' : 'btn-tinted'}" id="btn-toggle-orders">
+              ${uiState.ordersDrawerOpen ? '收起' : hasAnyOrder ? '编辑' : '+ 录入'}
+            </button>
+          </div>
+        </div>
+        ${insightsHtml}
+        ${
+          uiState.ordersDrawerOpen
+            ? `<div style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border-subtle)">
+                <div class="muted" style="margin-bottom:8px">
+                  只统计<strong>常规 + 不规则主令</strong>（不含尉官令 / TA / 鲁莽），特殊命令可填在下方反推身份。
+                </div>
+                <div class="row" style="gap:6px; align-items:flex-end">
+                  <div style="flex:1">
+                    <div class="muted" style="font-size:11.5px; margin-bottom:3px">总主令</div>
+                    <input id="obs-orders-total" class="input" type="number" inputmode="numeric" min="0" max="20" placeholder="如 11" value="${obsOrders?.total != null ? escapeHtml(String(obsOrders.total)) : ''}" />
+                  </div>
+                  <div style="flex:1">
+                    <div class="muted" style="font-size:11.5px; margin-bottom:3px">G1 一组</div>
+                    <input id="obs-orders-g1" class="input" type="number" inputmode="numeric" min="0" max="10" placeholder="如 8" value="${obsOrders?.g1 != null ? escapeHtml(String(obsOrders.g1)) : ''}" />
+                  </div>
+                  <div style="flex:1">
+                    <div class="muted" style="font-size:11.5px; margin-bottom:3px">G2 二组</div>
+                    <input id="obs-orders-g2" class="input" type="number" inputmode="numeric" min="0" max="10" placeholder="如 3" value="${obsOrders?.g2 != null ? escapeHtml(String(obsOrders.g2)) : ''}" />
+                  </div>
+                  <button class="btn btn-primary" id="btn-apply-orders">同步</button>
+                </div>
+                <details style="margin-top:8px" ${obsOrders?.ltOrders != null || obsOrders?.tacAware != null || obsOrders?.impetuous != null || obsOrders?.irregular != null ? 'open' : ''}>
+                  <summary>特殊命令线索（尉官令 / TA / 鲁莽 / 不规则）</summary>
+                  <div class="grid-2" style="margin-top:8px">
+                    <div>
+                      <div class="muted" style="font-size:11.5px; margin-bottom:3px">尉官令</div>
+                      <input id="obs-orders-lt" class="input" type="number" inputmode="numeric" min="0" max="4" placeholder="1 或 2" value="${obsOrders?.ltOrders != null ? escapeHtml(String(obsOrders.ltOrders)) : ''}" />
+                    </div>
+                    <div>
+                      <div class="muted" style="font-size:11.5px; margin-bottom:3px">TA 战术意识令</div>
+                      <input id="obs-orders-ta" class="input" type="number" inputmode="numeric" min="0" max="10" placeholder="明面 ${b.visibleTacAwareCount}" value="${obsOrders?.tacAware != null ? escapeHtml(String(obsOrders.tacAware)) : ''}" />
+                    </div>
+                    <div>
+                      <div class="muted" style="font-size:11.5px; margin-bottom:3px">鲁莽令</div>
+                      <input id="obs-orders-imp" class="input" type="number" inputmode="numeric" min="0" max="10" placeholder="明面 ${b.visibleImpetuousCount}" value="${obsOrders?.impetuous != null ? escapeHtml(String(obsOrders.impetuous)) : ''}" />
+                    </div>
+                    <div>
+                      <div class="muted" style="font-size:11.5px; margin-bottom:3px">不规则令</div>
+                      <input id="obs-orders-irr" class="input" type="number" inputmode="numeric" min="0" max="15" placeholder="明面 ${b.visibleIrregularCount}" value="${obsOrders?.irregular != null ? escapeHtml(String(obsOrders.irregular)) : ''}" />
+                    </div>
+                  </div>
+                </details>
+              </div>`
+            : ''
+        }
+      </div>
+    `;
+  };
+
+  // Sticky Live Budget Ribbon (always visible across all 3 Enemy Intel sub-tabs!)
+  const stickyRibbonHtml =
+    viewMode === 'enemy'
+      ? `
+        <div class="budget-ribbon">
+          <div class="budget-ribbon-stats">
+            <span class="br-item">余 <span class="br-val ${b.remainingPtsMax >= 25 ? 'warn' : 'cyan'}">${ptsStr} PT</span></span>
+            <span class="br-item">· SWC <span class="br-val cyan">${swcStr}</span></span>
+            <span class="br-item">· <span class="br-val ${b.orderGapTotal > 0 ? 'danger' : ''}">${isBlindT1 ? '先手盲态' : `藏 ${b.orderGapTotal} 令`}</span></span>
+          </div>
+          <button class="btn btn-xs btn-tinted" id="btn-intel-to-query">去快问 →</button>
+        </div>
+      `
+      : '';
+
+  // Overview + Lt + CoC view (also used for Self-Audit mode)
+  const overviewHtml = `
     ${
       viewMode === 'self_audit'
-        ? '<div class="alert alert-info"><strong>对手视角模拟</strong>：已自动隐藏你表里的尉官标签，展示对手只看你的暗表时能推理出什么。</div>'
+        ? '<div class="alert alert-info" style="margin-bottom:12px"><strong>对手视角模拟</strong>：已自动隐藏你表里的尉官标签，展示对手只看你暗表时能推理出什么。</div>'
         : ''
     }
 
-    <div class="grid-3" style="margin-bottom:6px">
-      <div class="metric-box">
-        <div class="metric-val ${b.remainingPtsMax >= 25 ? 'warn' : ''}">${ptsStr}</div>
-        <div class="metric-lbl">剩余隐藏 PTS</div>
+    <div class="card card-tight">
+      <div class="grid-3">
+        <div class="metric-box ${b.remainingPtsMax >= 25 ? 'accent-warn' : ''}">
+          <div class="metric-val ${b.remainingPtsMax >= 25 ? 'warn' : ''}">${ptsStr}</div>
+          <div class="metric-lbl">剩余隐藏 PTS</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-val">${swcStr}</div>
+          <div class="metric-lbl">剩余 SWC</div>
+        </div>
+        <div class="metric-box ${b.orderGapTotal > 0 ? 'accent-danger' : ''}">
+          <div class="metric-val ${b.orderGapTotal > 0 ? 'danger' : ''}">${isBlindT1 ? '盲态' : b.orderGapTotal}</div>
+          <div class="metric-lbl">${isBlindT1 ? '先手未看令池' : '令数隐藏缺口'}</div>
+        </div>
       </div>
-      <div class="metric-box">
-        <div class="metric-val">${swcStr}</div>
-        <div class="metric-lbl">剩余 SWC</div>
+
+      <div class="tag-row" style="margin-top:9px">
+        <span class="tag">已用 ${b.visiblePtsMin === b.visiblePtsMax ? b.visiblePtsMin : `${b.visiblePtsMin}~${b.visiblePtsMax}`}/${b.maxPoints} PT</span>
+        <span class="tag">明面 ${b.visibleCount} 人 · ITS余 ${b.itsSlotsRemaining} 坑</span>
+        ${b.visibleTacAwareCount ? `<span class="tag tag-cyan">明面 TA +${b.visibleTacAwareCount}</span>` : ''}
+        ${groupGapPills}
       </div>
-      <div class="metric-box">
-        <div class="metric-val ${b.orderGapTotal > 0 ? 'danger' : ''}">${b.turnObservationMode === 'going_first_blind' && b.orderGapSource === 'none' ? '未看令' : b.orderGapTotal}</div>
-        <div class="metric-lbl">${b.turnObservationMode === 'going_first_blind' && b.orderGapSource === 'none' ? '先手盲态(T1未看令池)' : '令数隐藏缺口'}</div>
-      </div>
-    </div>
-    <div class="muted" style="margin-bottom:10px; padding-left:2px">
-      可见已用估算：<strong>${b.visiblePtsMin === b.visiblePtsMax ? b.visiblePtsMin : `${b.visiblePtsMin}~${b.visiblePtsMax}`}</strong> / ${b.maxPoints} PTS · SWC ${b.visibleSwcMin === b.visibleSwcMax ? b.visibleSwcMin : `${b.visibleSwcMin}~${b.visibleSwcMax}`} / ${b.maxSwc} · 明面 ${b.visibleCount} 人（ITS15人余 <strong>${b.itsSlotsRemaining}</strong> 坑）
-      ${b.visibleTacAwareCount ? `· 明面含战术意识 +${b.visibleTacAwareCount} 令` : ''}
-      ${b.holomaskPtsSlackMax > 0 ? `<br>🎭 本分队含 HoloMask：若低价伪装高价明面壳，暗处隐藏分弹性上限可达 <strong>${b.holomaskAdjustedPtsMax} PTS</strong>` : ''}
-      ${groupGapStr ? `<br>${escapeHtml(groupGapStr)}` : ''}
-      ${b.visiblePtsMin > b.maxPoints ? `<br><span style="color:var(--red)">⚠️ 明面估算分超过 ${b.maxPoints} 上限，请回「导表」检查是否有重复条目或改高总分上限。</span>` : ''}
+
+      ${
+        b.holomaskPtsSlackMax > 0
+          ? `<div class="alert alert-warn" style="margin-top:9px; margin-bottom:0">
+              <strong>HoloMask 弹性上限可达 ${b.holomaskAdjustedPtsMax} PT</strong>：若低价模型伪装成高价明面壳，暗处实际藏分可能更高。
+            </div>`
+          : ''
+      }
+      ${
+        b.visiblePtsMin > b.maxPoints
+          ? `<div class="alert alert-high" style="margin-top:9px; margin-bottom:0">
+              明面估算分超过 ${b.maxPoints} 上限，请回「导表」检查是否有重复条目或调高总分上限。
+            </div>`
+          : ''
+      }
     </div>
 
-    ${
-      viewMode === 'enemy'
-        ? (() => {
-            const hasAnyOrder =
-              obsOrders?.total != null ||
-              obsOrders?.g1 != null ||
-              obsOrders?.g2 != null ||
-              obsOrders?.ltOrders != null ||
-              obsOrders?.tacAware != null ||
-              obsOrders?.impetuous != null ||
-              obsOrders?.irregular != null;
-            const specialPills = [];
-            if (obsOrders?.ltOrders != null) specialPills.push(`<span class="pill pill-red">👑 尉官令 ×${obsOrders.ltOrders}</span>`);
-            if (obsOrders?.tacAware != null) specialPills.push(`<span class="pill pill-cyan">⚡ TA战术意识 ×${obsOrders.tacAware}</span>`);
-            if (obsOrders?.impetuous != null) specialPills.push(`<span class="pill pill-amber">🔥 鲁莽 ×${obsOrders.impetuous}</span>`);
-            if (obsOrders?.irregular != null) specialPills.push(`<span class="pill pill-amber">🔸 不规则 ×${obsOrders.irregular}</span>`);
-            const insightsHtml = (b.specialOrderInsights || [])
-              .map(
-                (i) =>
-                  `<div class="alert alert-${i.level === 'high' ? 'high' : i.level === 'warn' ? 'warn' : 'info'}" style="margin-top:6px; padding:7px 9px; font-size:11px"><strong>${escapeHtml(i.title)}</strong><br>${escapeHtml(i.detail)}</div>`
-              )
-              .join('');
-
-            return `<div class="card card-tight" style="margin-bottom:10px">
-              <div class="row-between" style="margin-bottom:4px">
-                <span style="font-size:12px; font-weight:700; color:#e2e8f0">🎲 对手桌面令数 <span class="pill pill-cyan" style="margin-left:4px">只统计主命令</span></span>
-                ${
-                  hasAnyOrder
-                    ? '<button class="btn btn-sm" id="btn-clear-orders" style="padding:2px 8px; font-size:11px">清空</button>'
-                    : '<span class="pill pill-muted">选填</span>'
-                }
-              </div>
-              <div class="muted" style="font-size:11px; margin-bottom:6px">
-                只算<strong>常规 + 不规则主令</strong>（不含尉官令 / TA / 鲁莽）；特殊命令可点下方展开或直接口头说给 DeepSeek。
-              </div>
-              <div class="row" style="gap:6px; align-items:center">
-                <div style="flex:1">
-                  <div class="muted" style="font-size:10px; margin-bottom:2px">总主令</div>
-                  <input id="obs-orders-total" class="input" type="number" inputmode="numeric" min="0" max="20" placeholder="如 11" value="${obsOrders?.total != null ? escapeHtml(String(obsOrders.total)) : ''}" style="padding:6px 8px; font-size:13px" />
-                </div>
-                <div style="flex:1">
-                  <div class="muted" style="font-size:10px; margin-bottom:2px">G1 一组</div>
-                  <input id="obs-orders-g1" class="input" type="number" inputmode="numeric" min="0" max="10" placeholder="如 8" value="${obsOrders?.g1 != null ? escapeHtml(String(obsOrders.g1)) : ''}" style="padding:6px 8px; font-size:13px" />
-                </div>
-                <div style="flex:1">
-                  <div class="muted" style="font-size:10px; margin-bottom:2px">G2 二组</div>
-                  <input id="obs-orders-g2" class="input" type="number" inputmode="numeric" min="0" max="10" placeholder="如 3" value="${obsOrders?.g2 != null ? escapeHtml(String(obsOrders.g2)) : ''}" style="padding:6px 8px; font-size:13px" />
-                </div>
-                <button class="btn btn-primary btn-sm" id="btn-apply-orders" style="margin-top:14px">同步</button>
-              </div>
-              ${specialPills.length ? `<div class="row-wrap" style="margin-top:6px; gap:5px">${specialPills.join('')}</div>` : ''}
-              ${insightsHtml}
-              <details style="margin-top:6px">
-                <summary style="font-size:11px; color:var(--text-dim)">＋ 特殊命令线索（尉官令 / TA / 鲁莽 / 不规则，自动反推身份）</summary>
-                <div class="row" style="gap:6px; margin-top:6px">
-                  <div style="flex:1">
-                    <div class="muted" style="font-size:10px; margin-bottom:2px">👑 尉官令</div>
-                    <input id="obs-orders-lt" class="input" type="number" inputmode="numeric" min="0" max="4" placeholder="1或2" value="${obsOrders?.ltOrders != null ? escapeHtml(String(obsOrders.ltOrders)) : ''}" style="padding:5px 6px; font-size:12px" />
-                  </div>
-                  <div style="flex:1">
-                    <div class="muted" style="font-size:10px; margin-bottom:2px">⚡ TA令</div>
-                    <input id="obs-orders-ta" class="input" type="number" inputmode="numeric" min="0" max="10" placeholder="明面${b.visibleTacAwareCount}" value="${obsOrders?.tacAware != null ? escapeHtml(String(obsOrders.tacAware)) : ''}" style="padding:5px 6px; font-size:12px" />
-                  </div>
-                  <div style="flex:1">
-                    <div class="muted" style="font-size:10px; margin-bottom:2px">🔥 鲁莽</div>
-                    <input id="obs-orders-imp" class="input" type="number" inputmode="numeric" min="0" max="10" placeholder="明面${b.visibleImpetuousCount}" value="${obsOrders?.impetuous != null ? escapeHtml(String(obsOrders.impetuous)) : ''}" style="padding:5px 6px; font-size:12px" />
-                  </div>
-                  <div style="flex:1">
-                    <div class="muted" style="font-size:10px; margin-bottom:2px">🔸 不规则</div>
-                    <input id="obs-orders-irr" class="input" type="number" inputmode="numeric" min="0" max="15" placeholder="明面${b.visibleIrregularCount}" value="${obsOrders?.irregular != null ? escapeHtml(String(obsOrders.irregular)) : ''}" style="padding:5px 6px; font-size:12px" />
-                  </div>
-                </div>
-              </details>
-            </div>`;
-          })()
-        : ''
-    }
+    ${viewMode === 'enemy' ? buildOrdersStripHtml() : ''}
 
     <div class="card">
       <div class="card-title">
-        <span>🎯 尉官排查 · ${escapeHtml(factionData.name)}</span>
-        <button class="btn btn-sm btn-primary" id="btn-intel-to-query">💬 去快问</button>
+        <span>尉官排查 · ${escapeHtml(factionData.name)}</span>
+        <span class="pill pill-muted">明面 ${analysis.visibleCandidates.length} · 暗面 ${analysis.hiddenCandidates.length}</span>
       </div>
       ${
         analysis.explicitLt
-          ? `<div class="alert alert-warn">明表已标明尉官：<strong>${escapeHtml(analysis.explicitLt.unitName)}</strong> (${analysis.explicitLt.pts} PTS / ${analysis.explicitLt.swc} SWC)</div>`
+          ? `<div class="alert alert-warn">明表已标明尉官：<strong>${escapeHtml(analysis.explicitLt.unitName)}</strong> (${analysis.explicitLt.pts} PT / ${analysis.explicitLt.swc} SWC)</div>`
           : ''
       }
       <div class="section-label" style="margin-top:2px">明面候选单位</div>
       ${visibleLtHtml}
       ${
         analysis.eliminatedByWeapon?.length
-          ? `<details style="margin-top:6px">
+          ? `<details style="margin-top:10px">
               <summary>已按公开武器/专职排除的假尉官 (${analysis.eliminatedByWeapon.length})</summary>
-              <div class="muted" style="margin-top:4px">
+              <div class="text-body" style="margin-top:6px">
                 ${analysis.eliminatedByWeapon
                   .map(
                     (x) =>
-                      `• ${escapeHtml(x.unitName)}（明面: ${escapeHtml(x.visibleWeapons.join(', '))} ≠ 尉官武器: ${escapeHtml(x.ltWeapons.join(', '))}）`
+                      `• <strong>${escapeHtml(x.unitName)}</strong>（明面 ${escapeHtml(x.visibleWeapons.join(', '))} ≠ 尉官 ${escapeHtml(x.ltWeapons.join(', '))}）`
                   )
                   .join('<br>')}
               </div>
             </details>`
           : ''
       }
-      <details ${analysis.visibleCandidates.length === 0 ? 'open' : ''} style="margin-top:8px">
+      <details ${analysis.visibleCandidates.length === 0 ? 'open' : ''} style="margin-top:10px">
         <summary>暗面 / 迷彩 / 全息尉官候选 (${analysis.hiddenCandidates.length})</summary>
-        <div style="margin-top:6px">${hiddenLtHtml}</div>
+        <div style="margin-top:8px">${hiddenLtHtml}</div>
       </details>
     </div>
 
-    ${
-      radar && radarBucketsHtml
-        ? `<div class="card">
-            <div class="card-title">
-              <span>⚡ 开局必防暗棋速览（剩余预算内）</span>
-              <span class="pill pill-amber">${escapeHtml(factionData.name)}</span>
-            </div>
-            <div class="muted" style="margin-bottom:6px">根据当前剩余预算与 AVA，对手暗处最可能藏这些阴间单位（<strong>点击任意名字弹气泡速查全部理论可选配置</strong>）：</div>
-            ${
-              app.settings?.apiKey?.trim()
-                ? '<button class="btn btn-primary btn-sm btn-block" id="btn-ai-deep-read" style="margin-bottom:8px">🤖 让 AI 综合分析敌方整套暗表</button>'
-                : ''
-            }
-            ${radarBucketsHtml}
-            ${
-              radar.excludedVisibleMinelayers?.length
-                ? `<div class="muted" style="margin-top:6px; font-size:11px">✅ 已按明面武器排除非布雷手：${escapeHtml(radar.excludedVisibleMinelayers.join('；'))}</div>`
-                : ''
-            }
-          </div>`
-        : ''
-    }
-
     <div class="card">
-      <div class="card-title"><span>⚠️ 指挥链 (CoC) 与欺骗预警</span></div>
+      <div class="card-title"><span>指挥链 (CoC) 与欺骗预警</span></div>
       ${alertsHtml}
       ${
         analysis.eliminatedCocByWeapon?.length
-          ? `<details style="margin-top:6px">
+          ? `<details style="margin-top:8px">
               <summary>已按公开武器排除 CoC 的模型 (${analysis.eliminatedCocByWeapon.length})</summary>
-              <div class="muted" style="margin-top:4px">
+              <div class="text-body" style="margin-top:6px">
                 ${analysis.eliminatedCocByWeapon
                   .map(
                     (x) =>
-                      `• ${escapeHtml(x.unitName)}（明面: ${escapeHtml(x.visibleWeapons.join(', '))} ≠ CoC武器: ${escapeHtml(x.cocWeapons.join(', '))}）`
+                      `• <strong>${escapeHtml(x.unitName)}</strong>（明面 ${escapeHtml(x.visibleWeapons.join(', '))} ≠ CoC ${escapeHtml(x.cocWeapons.join(', '))}）`
                   )
                   .join('<br>')}
               </div>
             </details>`
           : ''
       }
+    </div>
+  `;
+
+  // Hidden Threat Radar dedicated view
+  const radarViewHtml = `
+    <div class="card">
+      <div class="card-title">
+        <span>开局必防暗棋雷达</span>
+        <span class="pill pill-amber">${escapeHtml(factionData.name)}</span>
+      </div>
+      <div class="muted" style="margin-bottom:10px">
+        已按剩余预算与 AVA 过滤。<strong>点击任意单位行</strong>，立刻弹层查看完整面板与合法武器档位。
+      </div>
+      ${
+        app.settings?.apiKey?.trim()
+          ? '<button class="btn btn-primary btn-block" id="btn-ai-deep-read" style="margin-bottom:12px">让 AI 综合分析整套暗表</button>'
+          : ''
+      }
+      ${
+        radarBucketsHtml ||
+        '<div class="muted" style="padding:12px 0; text-align:center">当前剩余预算下无额外隐藏/空降/迷彩威胁。</div>'
+      }
+      ${
+        radar?.excludedVisibleMinelayers?.length
+          ? `<div class="alert alert-info" style="margin-top:12px">已按明面武器排除非布雷手：${escapeHtml(radar.excludedVisibleMinelayers.join('；'))}</div>`
+          : ''
+      }
+    </div>
+  `;
+
+  // Live Reveal Tracker dedicated view (ZERO nested scrollbars!)
+  const revealViewHtml = `
+    <div class="card">
+      <div class="card-title">
+        <span>已翻开 / 占位暗棋</span>
+        <span class="pill pill-cyan">共 ${revealedCount} 条</span>
+      </div>
+      ${revealedListHtml}
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>登记新翻开单位（实时扣预算）</span>
+        <button class="btn btn-xs btn-tinted" id="btn-verbal-reveal">口头告诉 AI</button>
+      </div>
+      <input id="reveal-search" class="input" placeholder="中英文/拼音搜：雷公 / leigong / 虎兵 / 鬼狼 / 空降..." value="${escapeHtml(revealSearch)}" style="margin-bottom:8px" />
+      <div id="reveal-picker-list">${revealPickerHtml}</div>
+    </div>
+  `;
+
+  container.innerHTML = `
+    ${stickyRibbonHtml}
+
+    <div class="seg-bar">
+      <button class="seg-btn ${viewMode === 'enemy' ? 'active' : ''}" data-imode="enemy">敌方暗表情报</button>
+      <button class="seg-btn ${viewMode === 'self_audit' ? 'active' : ''}" data-imode="self_audit">己方尉官自检</button>
     </div>
 
     ${
       viewMode === 'enemy'
-        ? `<div class="card">
-            <div class="card-title">
-              <span>🔍 战中开牌 / 模糊占位登记（实时扣预算）</span>
-              <span class="pill pill-cyan">已登记 ${state.enemyRevealed?.length || 0}</span>
-            </div>
-            ${revealedListHtml}
-            <div style="margin-top:10px">
-              <div class="row" style="gap:6px; margin-bottom:6px">
-                <input id="reveal-search" class="input" style="flex:1" placeholder="中英文/无声调搜：雷公 / leigong / 虎兵 / 鬼狼 / 空降..." value="${escapeHtml(revealSearch)}" />
-                <button class="btn btn-sm" id="btn-verbal-reveal" style="white-space:nowrap">💬 口头登记</button>
-              </div>
-              <div id="reveal-picker-list" style="max-height:280px; overflow-y:auto">
-                ${revealPickerHtml}
-              </div>
-            </div>
+        ? `<div class="seg-bar seg-3">
+            <button class="seg-btn ${subTab === 'overview' ? 'active' : ''}" data-isub="overview">概览 · 尉官</button>
+            <button class="seg-btn ${subTab === 'radar' ? 'active' : ''}" data-isub="radar">暗棋雷达 (${radarCount})</button>
+            <button class="seg-btn ${subTab === 'reveal' ? 'active' : ''}" data-isub="reveal">战中翻牌 (${revealedCount})</button>
           </div>`
         : ''
+    }
+
+    ${
+      viewMode === 'self_audit' || subTab === 'overview'
+        ? overviewHtml
+        : subTab === 'radar'
+          ? radarViewHtml
+          : revealViewHtml
     }
   `;
 
@@ -584,7 +1015,21 @@ export async function renderIntelTab(container, app) {
     })
   );
 
+  container.querySelectorAll('[data-isub]').forEach((btn) =>
+    btn.addEventListener('click', () => {
+      uiState.intelSubTab = btn.dataset.isub;
+      const mv = document.getElementById('main-view');
+      if (mv) mv.scrollTop = 0;
+      app.render();
+    })
+  );
+
   container.querySelector('#btn-intel-to-query')?.addEventListener('click', () => app.switchTab('query'));
+
+  container.querySelector('#btn-toggle-orders')?.addEventListener('click', () => {
+    uiState.ordersDrawerOpen = !uiState.ordersDrawerOpen;
+    app.render();
+  });
 
   const applyObservedOrders = () => {
     const readNum = (sel) => {
@@ -614,6 +1059,7 @@ export async function renderIntelTab(container, app) {
       impetuous,
       note: '',
     };
+    uiState.ordersDrawerOpen = false;
     app.saveState();
     app.updateTopbar();
     const parts = [];
@@ -658,6 +1104,7 @@ export async function renderIntelTab(container, app) {
     app.toast('已清空实测令数与特殊命令线索');
     app.render();
   });
+
   container.querySelector('#btn-ai-deep-read')?.addEventListener('click', () => {
     uiState.querySubTab = 'chat';
     uiState.pendingAutoPrompt =
@@ -665,7 +1112,31 @@ export async function renderIntelTab(container, app) {
     app.switchTab('query');
   });
 
+  const bindInspectButtons = (root) => {
+    root.querySelectorAll('[data-inspect-unit]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const [uidStr, gidStr] = (btn.dataset.inspectUnit || '').split(':');
+        const uid = Number(uidStr);
+        const gid = gidStr !== '' && gidStr != null ? Number(gidStr) : null;
+        if (Number.isFinite(uid)) {
+          showUnitInspectPopover({
+            app,
+            factionData,
+            targetList,
+            budget: b,
+            unitId: uid,
+            groupId: gid,
+            bucketKey: btn.dataset.inspectBucket || '',
+            viewMode,
+          });
+        }
+      });
+    });
+  };
+
   const bindPickerButtons = (root) => {
+    bindInspectButtons(root);
+
     root.querySelectorAll('[data-add-fuzzy]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const [uidStr, scope] = btn.dataset.addFuzzy.split(':');
@@ -686,8 +1157,8 @@ export async function renderIntelTab(container, app) {
             (o.flags?.hiddenDeploy && !o.flags?.camo)
         );
         const rep = targetOpts[0];
-        const ptsStr = ptsMin === ptsMax ? `${ptsMin}` : `${ptsMin}~${ptsMax}`;
-        const swcStr = swcMin === swcMax ? `${swcMin}` : `${swcMin}~${swcMax}`;
+        const ptsStrLocal = ptsMin === ptsMax ? `${ptsMin}` : `${ptsMin}~${ptsMax}`;
+        const swcStrLocal = swcMin === swcMax ? `${swcMin}` : `${swcMin}~${swcMax}`;
 
         state.enemyRevealed = [
           ...(state.enemyRevealed || []),
@@ -715,7 +1186,7 @@ export async function renderIntelTab(container, app) {
           },
         ];
         app.saveState();
-        app.toast(`已登记：${rep.unitName} (-${ptsStr} PTS / -${swcStr} SWC)`);
+        app.toast(`已登记：${rep.unitName} (-${ptsStrLocal} PT / -${swcStrLocal} SWC)`);
         app.render();
       });
     });
@@ -754,7 +1225,7 @@ export async function renderIntelTab(container, app) {
           },
         ];
         app.saveState();
-        app.toast(`已精确登记：${hit.unitName} (-${hit.pts} PTS / -${hit.swc} SWC)`);
+        app.toast(`已精确登记：${hit.unitName} (-${hit.pts} PT / -${hit.swc} SWC)`);
         app.render();
       });
     });
@@ -821,7 +1292,7 @@ export async function renderIntelTab(container, app) {
         note: '已细化确认',
       };
       app.saveState();
-      app.toast(`已细化确认：${hit.unitName} (${hit.pts} PTS / ${hit.swc} SWC)`);
+      app.toast(`已细化确认：${hit.unitName} (${hit.pts} PT / ${hit.swc} SWC)`);
       app.render();
     });
   });
@@ -832,271 +1303,6 @@ export async function renderIntelTab(container, app) {
       state.enemyRevealed.splice(idx, 1);
       app.saveState();
       app.render();
-    });
-  });
-
-  // === Floating Dark-Piece / Unit Quick-Inspect Popover Bubble ===
-  const BUCKET_META = {
-    hd: { label: '隐藏部署 (HD)', match: (o) => Boolean(o.flags?.hiddenDeploy) },
-    camo: { label: '迷彩 / 渗透', match: (o) => Boolean(o.flags?.camo || o.flags?.seedEmbryo || o.flags?.infiltration) },
-    minelayer: { label: '布雷手 (Minelayer)', match: (o) => Boolean(o.flags?.minelayer) },
-    decoys: { label: '诱饵 / 全息', match: (o) => Boolean(o.flags?.decoy > 0 || o.flags?.holoprojector || o.flags?.holomask) },
-    imp: { label: '冒充刺客 (IMP)', match: (o) => Boolean(o.flags?.impersonation) },
-    deployment_drop: {
-      label: '部署阶段空投桩 (T1产令)',
-      match: (o) => isDeploymentPhaseCombatJump(o.flags, o.unitId),
-    },
-    airborne: {
-      label: '空降 / 伞兵 (AD)',
-      match: (o) => Boolean((o.flags?.combatJump && !isDeploymentPhaseCombatJump(o.flags, o.unitId)) || o.flags?.parachutist),
-    },
-    hidden_lt: { label: '暗面隐蔽尉官', match: (o) => Boolean(o.flags?.lt) },
-    visible_lt: { label: '明面候选尉官', match: (o) => Boolean(o.flags?.lt) },
-  };
-
-  const openUnitInspectPopover = (unitId, groupId, bucketKey) => {
-    document.getElementById('unit-inspect-popover')?.remove();
-    let uOpts = optsByUnitId.get(unitId) || [];
-    if (groupId != null && Number.isFinite(groupId)) {
-      const gFiltered = uOpts.filter((o) => o.groupId === groupId);
-      if (gFiltered.length) uOpts = gFiltered;
-    }
-    if (!uOpts.length) return;
-
-    const rep = uOpts[0];
-    const st = rep.stats || {};
-    const bMeta = BUCKET_META[bucketKey] || null;
-    const isVisibleMode = bucketKey === 'visible_lt';
-    const avaRem = getOptionAvaRemaining(rep, b, true);
-    const avaDisp = rep.ava != null && Number(rep.ava) >= 200 ? 'Total' : String(rep.ava ?? '-');
-    const displayName =
-      groupId != null && b.multiGroupUnitIds?.has?.(unitId) && rep.optionName && rep.optionName !== rep.unitName
-        ? `${rep.unitName} · ${rep.optionName}`
-        : rep.unitName;
-
-    const alreadyOnTable = (targetList.entries || []).some(
-      (e) => !e.isPeripheralCompanion && e.unitId === unitId
-    );
-    // Partition options into theoretically legal under remaining PTS/SWC vs over-budget
-    // (Already-visible open-info Minelayer / Holoprojector / visible Lt are already paid for!)
-    const isAffordable = (o) =>
-      isVisibleMode ||
-      (alreadyOnTable && (bucketKey === 'minelayer' || bucketKey === 'decoys')) ||
-      (o.pts <= b.remainingPtsMax && o.swc <= b.remainingSwcMax + 0.01);
-
-    const legalOpts = uOpts.filter(isAffordable);
-    const overBudgetOpts = uOpts.filter((o) => !isAffordable(o));
-
-    // Sort legal options: options matching the clicked dark-piece role first, then cheapest PTS/SWC
-    legalOpts.sort((a, bOpt) => {
-      const am = bMeta ? (bMeta.match(a) ? 0 : 1) : 0;
-      const bm = bMeta ? (bMeta.match(bOpt) ? 0 : 1) : 0;
-      return am - bm || a.pts - bOpt.pts || a.swc - bOpt.swc;
-    });
-    overBudgetOpts.sort((a, bOpt) => a.pts - bOpt.pts || a.swc - bOpt.swc);
-
-    const formatOptBadges = (o) => {
-      const f = o.flags || {};
-      const pills = [];
-      if (f.lt) pills.push(`<span class="pill pill-red">${f.ltExtra ? `Lt (${escapeHtml(f.ltExtra)})` : 'Lt 尉官'}</span>`);
-      if (f.coc) pills.push('<span class="pill pill-red">CoC</span>');
-      if (f.hiddenDeploy) pills.push('<span class="pill pill-red">HD 桌下</span>');
-      if (f.camo) pills.push(`<span class="pill pill-amber">${f.camoOneUse ? 'Camo(1Use)' : 'Camo'}</span>`);
-      if (f.seedEmbryo) pills.push('<span class="pill pill-amber">Hatching·S2标</span>');
-      if (f.camo || f.seedEmbryo || f.hiddenDeploy) {
-        if ((f.mimetism || 0) <= -6) pills.push('<span class="pill pill-cyan">Mim -6</span>');
-        else if ((f.mimetism || 0) <= -3) pills.push('<span class="pill pill-cyan">Mim -3</span>');
-        else pills.push('<span class="pill pill-green">无拟态(0)</span>');
-      }
-      if (f.minelayer) {
-        const mc = f.minelayerCount || 1;
-        const mlTxt = mc > 1 ? `Minelayer(${mc})` : 'Minelayer';
-        pills.push(`<span class="pill pill-amber">${mlTxt}${f.mines?.length ? '·开局埋雷(-3)' : ''}</span>`);
-      } else if ((o.weapons || []).some((w) => /\bmine\b|\bmines\b|cybermine/i.test(w))) {
-        pills.push('<span class="pill pill-muted">仅持雷武器·不可开局埋</span>');
-      }
-      if (f.decoy > 0) pills.push(`<span class="pill pill-cyan">Decoy(${f.decoy})</span>`);
-      if (f.holoprojector) pills.push('<span class="pill pill-cyan">Holo 3标</span>');
-      if (f.holomask) pills.push('<span class="pill pill-cyan">HoloMask</span>');
-      if (f.impersonation) pills.push(`<span class="pill pill-red">${escapeHtml(f.impersonation)}</span>`);
-      if (f.combatJump) pills.push('<span class="pill pill-cyan">Combat Jump</span>');
-      else if (f.parachutist) pills.push('<span class="pill pill-cyan">Parachutist</span>');
-      if (f.superiorInfil) pills.push('<span class="pill pill-cyan">Sup. Infil</span>');
-      else if (f.inferiorInfil) pills.push('<span class="pill pill-muted">Inf. Infil</span>');
-      else if (f.infiltration) pills.push('<span class="pill pill-cyan">Infiltration</span>');
-      if (f.fdInches > 0) pills.push(`<span class="pill pill-cyan">FD +${f.fdInches}"</span>`);
-      if (f.tacticalAwareness) pills.push('<span class="pill pill-green">TA +1令</span>');
-      if (f.irregular) pills.push('<span class="pill pill-amber">Irregular</span>');
-      if (f.impetuous) pills.push('<span class="pill pill-amber">Impetuous</span>');
-      if (f.hacker) pills.push('<span class="pill pill-cyan">Hacker</span>');
-      else if (f.specialist) pills.push('<span class="pill pill-green">专家</span>');
-      return pills.join('');
-    };
-
-    const renderOptCard = (o, { isOver = false } = {}) => {
-      const roleMatch = Boolean(bMeta && bMeta.match(o));
-      const extraSkills = [...(o.optionSkills || []), ...(o.equip || []).filter((eq) => !(rep.baseEquip || []).includes(eq))];
-      return `
-        <div class="popover-opt-card ${isOver ? 'opt-over' : roleMatch ? 'opt-highlight' : ''}">
-          <div class="row-between" style="gap:6px; align-items:flex-start">
-            <div style="min-width:0">
-              <div style="font-size:12.5px; font-weight:700; color:#f8fafc">
-                ${escapeHtml(o.optionName)}
-                ${!isOver && roleMatch && bMeta ? `<span class="pill pill-cyan" style="margin-left:4px; font-size:10px; padding:1px 6px">${escapeHtml(bMeta.label)}</span>` : ''}
-              </div>
-              <div style="font-size:11.5px; color:#cbd5e1; margin-top:3px">
-                <strong>武器：</strong>${escapeHtml((o.weapons || []).join('、') || '无')}
-              </div>
-              ${
-                extraSkills.length
-                  ? `<div style="font-size:11px; color:#94a3b8; margin-top:2px"><strong>配置技能/装备：</strong>${escapeHtml(extraSkills.join(' · '))}</div>`
-                  : ''
-              }
-            </div>
-            <div style="display:flex; flex-direction:column; align-items:flex-end; gap:5px; flex-shrink:0">
-              <span class="pill ${isOver ? 'pill-muted' : 'pill-amber'}">${o.pts} PT / ${o.swc} SWC</span>
-              ${
-                viewMode === 'enemy' && !isVisibleMode
-                  ? `<button type="button" class="btn btn-sm btn-primary" data-pop-reveal="${o.unitId}:${o.groupId}:${o.optionId}" style="padding:2px 8px; font-size:11px">+ 登记翻开</button>`
-                  : ''
-              }
-            </div>
-          </div>
-          <div class="row-wrap" style="margin-top:5px; gap:4px">${formatOptBadges(o)}</div>
-        </div>
-      `;
-    };
-
-    const statPairs = [
-      ['MOV', st.mov ?? '-'],
-      ['CC', st.cc ?? '-'],
-      ['BS', st.bs ?? '-'],
-      ['PH', st.ph ?? '-'],
-      ['WIP', st.wip ?? '-'],
-      ['ARM', st.arm ?? '-'],
-      ['BTS', st.bts ?? '-'],
-      [st.str ? 'STR' : 'W', st.w ?? '-'],
-      ['S', rep.flags?.seedEmbryo ? '0(标S2)' : (st.s ?? '-')],
-    ];
-
-    const backdrop = document.createElement('div');
-    backdrop.id = 'unit-inspect-popover';
-    backdrop.className = 'unit-popover-backdrop';
-    backdrop.innerHTML = `
-      <div class="unit-popover-sheet" role="dialog" aria-modal="true" aria-label="${escapeHtml(displayName)}">
-        <div class="unit-popover-head">
-          <div class="row-between" style="align-items:flex-start">
-            <div style="min-width:0">
-              <div style="font-size:14.5px; font-weight:800; color:#f8fafc">${escapeHtml(displayName)}</div>
-              <div class="muted" style="font-size:11.5px; margin-top:2px">
-                ${escapeHtml(rep.type || '')} · AVA ${escapeHtml(avaDisp)}（当前余 ${avaRem}）
-                ${!isVisibleMode ? ` · 剩余预算上限 <strong>${b.remainingPtsMax} PTS / ${b.remainingSwcMax} SWC</strong>` : ''}
-              </div>
-            </div>
-            <button type="button" class="btn btn-sm" id="btn-close-unit-pop" style="padding:3px 9px; font-size:13px">✕</button>
-          </div>
-          <div class="stat-grid">
-            ${statPairs.map(([k, v]) => `<div class="stat-cell"><div class="stat-k">${k}</div><div class="stat-v">${escapeHtml(String(v))}</div></div>`).join('')}
-          </div>
-          ${
-            rep.baseSkills?.length || rep.baseEquip?.length
-              ? `<div class="muted" style="font-size:11px; margin-top:7px; line-height:1.45">
-                  ${rep.baseSkills?.length ? `<strong>基础技能：</strong>${escapeHtml(rep.baseSkills.join(' · '))}` : ''}
-                  ${rep.baseSkills?.length && rep.baseEquip?.length ? '<br>' : ''}
-                  ${rep.baseEquip?.length ? `<strong>基础装备：</strong>${escapeHtml(rep.baseEquip.join(' · '))}` : ''}
-                </div>`
-              : ''
-          }
-        </div>
-        <div class="unit-popover-body">
-          <div class="section-label" style="margin-top:0">
-            ${
-              isVisibleMode
-                ? `全部官方配置 (${legalOpts.length})`
-                : `✅ 当前剩余预算内理论可选配置 (${legalOpts.length} / ${uOpts.length})`
-            }
-          </div>
-          ${
-            legalOpts.length
-              ? legalOpts.map((o) => renderOptCard(o, { isOver: false })).join('')
-              : `<div class="alert alert-warn">在当前估算剩余预算（≤${b.remainingPtsMax} PTS / ≤${b.remainingSwcMax} SWC）下无可选配置；如已翻开或明面分估算偏高，可展开下方超预算档查看。</div>`
-          }
-          ${
-            overBudgetOpts.length
-              ? `<details style="margin-top:8px">
-                  <summary style="font-size:11.5px; color:var(--text-dim)">超出当前估算剩余预算 / SWC 的配置 (${overBudgetOpts.length})</summary>
-                  <div style="margin-top:6px">${overBudgetOpts.map((o) => renderOptCard(o, { isOver: true })).join('')}</div>
-                </details>`
-              : ''
-          }
-        </div>
-      </div>
-    `;
-
-    const closePop = () => {
-      backdrop.remove();
-      document.removeEventListener('keydown', onEsc);
-    };
-    const onEsc = (e) => {
-      if (e.key === 'Escape') closePop();
-    };
-    backdrop.addEventListener('click', (e) => {
-      if (e.target === backdrop) closePop();
-    });
-    backdrop.querySelector('#btn-close-unit-pop')?.addEventListener('click', closePop);
-    document.addEventListener('keydown', onEsc);
-
-    backdrop.querySelectorAll('[data-pop-reveal]').forEach((rbtn) => {
-      rbtn.addEventListener('click', () => {
-        const [uid, gid, oid] = rbtn.dataset.popReveal.split(':').map(Number);
-        const hit = allEnemyOpts.find((o) => o.unitId === uid && o.groupId === gid && o.optionId === oid);
-        if (!hit) return;
-        const offTableAtStart = Boolean(
-          (hit.flags?.combatJump && !isDeploymentPhaseCombatJump(hit.flags, hit.unitId)) ||
-            hit.flags?.parachutist ||
-            (hit.flags?.hiddenDeploy && !hit.flags?.camo)
-        );
-        state.enemyRevealed = [
-          ...(state.enemyRevealed || []),
-          {
-            id: `rev_${Date.now()}`,
-            unitId: hit.unitId,
-            unitName: hit.unitName,
-            groupId: hit.groupId,
-            optionId: hit.optionId,
-            optionName: `${hit.optionName} (${(hit.weapons || []).slice(0, 2).join(', ')})`,
-            isFuzzy: false,
-            status: 'confirmed',
-            pts: hit.pts,
-            ptsMin: hit.pts,
-            ptsMax: hit.pts,
-            swc: hit.swc,
-            swcMin: hit.swc,
-            swcMax: hit.swc,
-            offTableAtStart,
-            flags: hit.flags,
-            note: '暗棋气泡速查登记',
-            timestamp: Date.now(),
-          },
-        ];
-        closePop();
-        app.saveState();
-        app.toast(`已精确登记：${hit.unitName} (-${hit.pts} PTS / -${hit.swc} SWC)`);
-        app.render();
-      });
-    });
-
-    document.body.appendChild(backdrop);
-  };
-
-  container.querySelectorAll('[data-inspect-unit]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const [uidStr, gidStr] = (btn.dataset.inspectUnit || '').split(':');
-      const uid = Number(uidStr);
-      const gid = gidStr !== '' && gidStr != null ? Number(gidStr) : null;
-      if (Number.isFinite(uid)) {
-        openUnitInspectPopover(uid, gid, btn.dataset.inspectBucket || '');
-      }
     });
   });
 }

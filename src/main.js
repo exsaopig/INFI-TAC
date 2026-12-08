@@ -23,6 +23,15 @@ import { maybeAutoCheckUpdate } from './ui/updater.js';
 
 const STORAGE_SETTINGS_KEY = 'infi_tac_settings_v1';
 const STORAGE_MATCH_KEY = 'infi_tac_match_v1';
+const STORAGE_THEME_KEY = 'infi_tac_theme_v1';
+
+function loadThemePref() {
+  try {
+    return localStorage.getItem(STORAGE_THEME_KEY) === 'light' ? 'light' : 'dark';
+  } catch {
+    return 'dark';
+  }
+}
 
 function loadJsonStorage(key, fallback) {
   try {
@@ -38,6 +47,7 @@ const app = {
   rules: null,
   its18: null,
   activeTab: 'import',
+  theme: loadThemePref(),
   updateState: {
     checking: false,
     hasUpdate: false,
@@ -60,7 +70,10 @@ const app = {
     overrideFactionId: '',
     maxPointsOverride: 300,
     intelMode: 'enemy',
+    intelSubTab: 'overview',
+    ordersDrawerOpen: false,
     revealSearch: '',
+    filterAdvancedOpen: false,
     quickQuery: {
       zone: 'fd8',
       markerType: 'camo',
@@ -76,9 +89,31 @@ const app = {
     chatDraft: '',
     isSending: false,
     sendingStatus: '',
+    rulesSection: 'rules',
     rulesCategory: '全部',
     rulesSearch: '',
     showKey: false,
+  },
+
+  applyTheme(theme) {
+    const next = theme === 'light' ? 'light' : 'dark';
+    this.theme = next;
+    document.documentElement.dataset.theme = next;
+    try {
+      localStorage.setItem(STORAGE_THEME_KEY, next);
+    } catch {
+      // ignore
+    }
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.setAttribute('content', next === 'light' ? '#ffffff' : '#090e1a');
+    const btn = document.getElementById('theme-toggle-btn');
+    if (btn) {
+      btn.title = next === 'light' ? '当前浅色高对比 · 点击切回深色战术' : '当前深色战术 · 点击切换浅色高对比';
+      btn.innerHTML =
+        next === 'light'
+          ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>'
+          : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path></svg>';
+    }
   },
 
   saveSettings() {
@@ -108,6 +143,8 @@ const app = {
     this.uiState.myDraft = '';
     this.uiState.overrideFactionId = '';
     this.uiState.intelMode = 'enemy';
+    this.uiState.intelSubTab = 'overview';
+    this.uiState.ordersDrawerOpen = false;
     this.saveState();
     this.updateTopbar();
   },
@@ -147,6 +184,8 @@ const app = {
     this.uiState.revealSearch = '';
     this.uiState.factionSearchKw = '';
     this.uiState.intelMode = 'enemy';
+    this.uiState.intelSubTab = 'overview';
+    this.uiState.ordersDrawerOpen = false;
     this.uiState.quickQuery = {
       zone: 'fd8',
       markerType: 'camo',
@@ -289,7 +328,9 @@ const app = {
   switchTab(tab) {
     this.activeTab = tab;
     document.querySelectorAll('.nav-btn').forEach((b) => {
-      b.classList.toggle('active', b.dataset.tab === tab);
+      const isAct = b.dataset.tab === tab;
+      b.classList.toggle('active', isAct);
+      b.setAttribute('aria-selected', isAct ? 'true' : 'false');
     });
     const mv = document.getElementById('main-view');
     if (mv) mv.scrollTop = 0;
@@ -333,6 +374,15 @@ const app = {
     ) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
+
+    this.applyTheme(this.theme);
+
+    document.getElementById('theme-toggle-btn')?.addEventListener('click', () => {
+      const next = this.theme === 'light' ? 'dark' : 'light';
+      this.applyTheme(next);
+      this.toast(next === 'light' ? '已切换：浅色高对比模式（适合强光桌游店）' : '已切换：深色战术模式');
+      if (this.activeTab === 'settings') this.render();
+    });
 
     document.querySelectorAll('.nav-btn').forEach((btn) => {
       btn.addEventListener('click', () => this.switchTab(btn.dataset.tab));

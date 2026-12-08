@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#0b1220" />
+    <meta name="theme-color" content="#090e1a" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="INFI-TAC" />
@@ -21,13 +21,34 @@
       <header class="topbar">
         <div class="topbar-left">
           <img src="./icons/icon.svg" alt="" class="brand-icon" />
-          <div>
-            <div class="brand-title">INFI-TAC <span class="badge-n5">N5.3 · ITS18</span></div>
+          <div class="brand-meta">
+            <div class="brand-title">
+              INFI-TAC <span class="badge-n5">N5.3 · ITS18</span>
+            </div>
             <div id="topbar-sub" class="brand-sub">未导入敌方暗表</div>
           </div>
         </div>
         <div class="topbar-right">
-          <button id="api-status-pill" type="button" class="pill pill-muted pill-btn" title="点击切换推理档位或配置 API Key">AI 未部署</button>
+          <button
+            id="theme-toggle-btn"
+            type="button"
+            class="icon-btn"
+            title="切换深色 / 浅色高对比模式"
+            aria-label="切换显示主题"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+            </svg>
+          </button>
+          <button
+            id="api-status-pill"
+            type="button"
+            class="pill pill-muted pill-btn"
+            title="点击切换推理档位或配置 API Key"
+          >
+            AI 未部署
+          </button>
         </div>
       </header>
 
@@ -36,24 +57,54 @@
       </main>
 
       <nav class="bottom-nav" role="tablist" aria-label="主导航">
-        <button class="nav-btn active" data-tab="import" role="tab">
-          <span class="nav-ico">📄</span>
+        <button class="nav-btn active" data-tab="import" role="tab" aria-selected="true">
+          <span class="nav-ico" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+              <line x1="16" y1="13" x2="8" y2="13"></line>
+              <line x1="16" y1="17" x2="8" y2="17"></line>
+            </svg>
+          </span>
           <span class="nav-lbl">导表</span>
         </button>
-        <button class="nav-btn" data-tab="intel" role="tab">
-          <span class="nav-ico">🎯</span>
+        <button class="nav-btn" data-tab="intel" role="tab" aria-selected="false">
+          <span class="nav-ico" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"></circle>
+              <circle cx="12" cy="12" r="4"></circle>
+              <line x1="12" y1="2" x2="12" y2="5"></line>
+              <line x1="12" y1="19" x2="12" y2="22"></line>
+              <line x1="2" y1="12" x2="5" y2="12"></line>
+              <line x1="19" y1="12" x2="22" y2="12"></line>
+            </svg>
+          </span>
           <span class="nav-lbl">情报</span>
         </button>
-        <button class="nav-btn" data-tab="query" role="tab">
-          <span class="nav-ico">⚡</span>
+        <button class="nav-btn" data-tab="query" role="tab" aria-selected="false">
+          <span class="nav-ico" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+            </svg>
+          </span>
           <span class="nav-lbl">快问</span>
         </button>
-        <button class="nav-btn" data-tab="rules" role="tab">
-          <span class="nav-ico">📘</span>
+        <button class="nav-btn" data-tab="rules" role="tab" aria-selected="false">
+          <span class="nav-ico" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+            </svg>
+          </span>
           <span class="nav-lbl">规则</span>
         </button>
-        <button class="nav-btn" data-tab="settings" role="tab">
-          <span class="nav-ico">⚙️</span>
+        <button class="nav-btn" data-tab="settings" role="tab" aria-selected="false">
+          <span class="nav-ico" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+          </span>
           <span class="nav-lbl">设置</span>
           <span id="nav-settings-dot" class="nav-update-dot hidden" aria-hidden="true"></span>
         </button>

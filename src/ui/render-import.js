@@ -4,7 +4,7 @@
  * across all 46 playable factions and bilingual unit display.
  */
 
-import { escapeHtml } from './markdown.js';
+import { escapeHtml, splitBilingualUnitName } from './markdown.js';
 import { extractTextFromPdfFile, imageBlobToDataUrl } from '../parsers/pdf-extract.js';
 import { parseArmyListInput } from '../parsers/list-parser.js';
 import { semanticAlignParsedList } from '../parsers/semantic-aligner.js';
@@ -99,18 +99,18 @@ MOV CC BS PH WIP ARM BTS VITA S
 装备: 全视野目镜`;
 
 function matchBadge(entry) {
-  if (entry.matchMethod === 'army_code') return '<span class="pill pill-green">官方军表码</span>';
-  if (entry.matchMethod === 'stat_plus_ai') return '<span class="pill pill-green">DeepSeek精校</span>';
-  if (entry.matchMethod === 'deepseek_vision') return '<span class="pill pill-cyan">AI识图精校</span>';
-  if (entry.matchMethod === 'deepseek_semantic') return '<span class="pill pill-cyan">AI精校</span>';
+  if (entry.matchMethod === 'army_code') return '<span class="tag tag-green">军表码</span>';
+  if (entry.matchMethod === 'stat_plus_ai') return '<span class="tag tag-green">AI精校</span>';
+  if (entry.matchMethod === 'deepseek_vision') return '<span class="tag tag-cyan">识图精校</span>';
+  if (entry.matchMethod === 'deepseek_semantic') return '<span class="tag tag-cyan">AI精校</span>';
   if (entry.matchMethod === 'stat_fingerprint' || entry.matchMethod === 'stat_near') {
-    return '<span class="pill pill-green">属性识别</span>';
+    return '<span class="tag tag-green">属性对齐</span>';
   }
   if (entry.matchMethod === 'peripheral_fingerprint') {
-    return '<span class="pill pill-muted">附属模型</span>';
+    return '<span class="tag">附属模型</span>';
   }
-  if (entry.matched) return '<span class="pill pill-cyan">名称识别</span>';
-  return '<span class="pill pill-amber">待确认</span>';
+  if (entry.matched) return '<span class="tag tag-cyan">名称对齐</span>';
+  return '<span class="tag tag-amber">待确认</span>';
 }
 
 export function renderImportTab(container, app) {
@@ -140,51 +140,91 @@ export function renderImportTab(container, app) {
   const matchedCount = visibleEntries.filter((e) => e.matched).length;
   const needAiRefineCount = visibleEntries.filter((e) => !e.matched || e.optionAmbiguous).length;
 
-  const entriesHtml = currentList
-    ? (currentList.entries || [])
-        .map((e, idx) => {
-          const flags = [];
-          if (e.isRevealedLt) flags.push('<span class="pill pill-red">明面尉官</span>');
-          if (e.flags?.camo) flags.push('<span class="pill pill-amber">Camo</span>');
-          if (e.flags?.fdInches) flags.push(`<span class="pill pill-cyan">FD+${e.flags.fdInches}"</span>`);
-          if (e.flags?.infiltration) flags.push('<span class="pill pill-cyan">渗透</span>');
-          if (e.flags?.minelayer) flags.push('<span class="pill pill-amber">Minelayer</span>');
-          if (e.flags?.hiddenDeploy) flags.push('<span class="pill pill-red">HD</span>');
-          if (e.flags?.combatJump || e.flags?.parachutist) flags.push('<span class="pill pill-amber">空降</span>');
-          if (e.flags?.msv) flags.push(`<span class="pill pill-green">MSV${e.flags.msv}</span>`);
-          if (e.flags?.nco) flags.push('<span class="pill pill-cyan">NCO</span>');
+  const renderUnitRow = (e, idx) => {
+    const flags = [];
+    if (e.isRevealedLt) flags.push('<span class="tag tag-red">明面尉官</span>');
+    if (e.flags?.camo) flags.push('<span class="tag tag-amber">Camo</span>');
+    if (e.flags?.fdInches) flags.push(`<span class="tag tag-cyan">FD+${e.flags.fdInches}"</span>`);
+    if (e.flags?.infiltration) flags.push('<span class="tag tag-cyan">渗透</span>');
+    if (e.flags?.minelayer) flags.push('<span class="tag tag-amber">布雷手</span>');
+    if (e.flags?.hiddenDeploy) flags.push('<span class="tag tag-red">HD</span>');
+    if (e.flags?.combatJump || e.flags?.parachutist) flags.push('<span class="tag tag-amber">空降</span>');
+    if (e.flags?.msv) flags.push(`<span class="tag tag-green">MSV${e.flags.msv}</span>`);
+    if (e.flags?.nco) flags.push('<span class="tag tag-cyan">NCO</span>');
 
-          const displayTitle =
-            e.zhLabel && !e.unitName.includes(e.zhLabel)
-              ? `${e.zhLabel} · ${e.unitName}`
-              : e.unitName;
+    const { primary, secondary } = splitBilingualUnitName(e.unitName, e.zhLabel);
 
-          return `
-            <div class="unit-item">
-              <div class="row-between">
-                <div class="unit-name">G${e.groupNo} · ${escapeHtml(displayTitle)}</div>
-                <div class="row">
-                  ${matchBadge(e)}
-                  <button class="btn btn-sm btn-danger" data-del-entry="${idx}" title="删除此条">×</button>
-                </div>
-              </div>
-              <div class="unit-meta">
-                ${e.isPeripheralCompanion ? '附属同步模型 (0 PTS)' : `<strong>${e.pts} PTS · ${e.swc} SWC</strong>`}${e.stats?.s != null ? ` · S${e.stats.s}` : ''}
-                ${e.weapons?.length ? ` · ${escapeHtml(e.weapons.slice(0, 4).join(', '))}` : ''}
-              </div>
-              ${flags.length ? `<div class="row-wrap" style="margin-top:4px">${flags.join('')}</div>` : ''}
-            </div>
-          `;
-        })
-        .join('')
-    : '';
+    return `
+      <div class="unit-item">
+        <div class="row-between" style="align-items:flex-start">
+          <div style="min-width:0; flex:1">
+            <div class="unit-name">${escapeHtml(primary)}</div>
+            ${secondary ? `<div class="unit-subname">${escapeHtml(secondary)}</div>` : ''}
+          </div>
+          <div class="row" style="gap:5px; flex-shrink:0">
+            ${matchBadge(e)}
+            <button class="btn btn-xs btn-ghost" data-del-entry="${idx}" title="删除此条" aria-label="删除此条">✕</button>
+          </div>
+        </div>
+        <div class="unit-meta">
+          ${
+            e.isPeripheralCompanion
+              ? '<span style="color:var(--text-dim)">附属同步模型 · 0 PT</span>'
+              : `<strong style="color:var(--text-strong)">${e.pts} PT · ${e.swc} SWC</strong>`
+          }${e.stats?.s != null ? ` · S${e.stats.s}` : ''}
+        </div>
+        ${
+          e.weapons?.length
+            ? `<div class="unit-weapons">${escapeHtml(e.weapons.slice(0, 4).join(' · '))}</div>`
+            : ''
+        }
+        ${flags.length ? `<div class="tag-row">${flags.join('')}</div>` : ''}
+      </div>
+    `;
+  };
+
+  let entriesHtml = '';
+  if (currentList?.entries?.length) {
+    const groupsMap = new Map();
+    currentList.entries.forEach((e, idx) => {
+      const gno = e.groupNo || 1;
+      if (!groupsMap.has(gno)) groupsMap.set(gno, []);
+      groupsMap.get(gno).push({ entry: e, idx });
+    });
+    const cgByNo = new Map((currentList.combatGroups || []).map((g) => [g.groupNo, g]));
+    const sortedGroupNos = [...groupsMap.keys()].sort((a, b) => a - b);
+
+    entriesHtml = sortedGroupNos
+      .map((gno) => {
+        const items = groupsMap.get(gno);
+        const cg = cgByNo.get(gno);
+        const visCnt = cg?.visibleCount ?? items.filter((x) => !x.entry.isPeripheralCompanion).length;
+        const ordTot = cg?.declaredOrderTotal;
+        const gap = ordTot != null ? Math.max(0, ordTot - visCnt) : 0;
+        const groupStat =
+          ordTot != null
+            ? `明面 ${visCnt} / 令 ${ordTot}${gap > 0 ? ` · 藏 ${gap}` : ''}`
+            : `可见 ${visCnt} 人`;
+        return `
+          <div class="group-divider">
+            <span>战斗群 ${gno}</span>
+            <span class="${gap > 0 ? 'pill pill-amber' : 'pill pill-muted'}">${escapeHtml(groupStat)}</span>
+          </div>
+          <div>${items.map((x) => renderUnitRow(x.entry, x.idx)).join('')}</div>
+        `;
+      })
+      .join('');
+  }
 
   container.innerHTML = `
     ${
       !hasApiKey
         ? `<div class="guide-banner">
-            <div><strong>🔑 尚未接入 DeepSeek</strong>（离线排雷/算账可直接用）</div>
-            <div class="row" style="gap:5px; flex-shrink:0">
+            <div style="min-width:0; flex:1">
+              <div style="font-weight:800; color:var(--text-strong)">尚未接入 DeepSeek</div>
+              <div class="guide-banner-sub">离线排雷、尉官排查与暗表算账立即可用</div>
+            </div>
+            <div class="row" style="gap:6px; flex-shrink:0">
               <button id="btn-banner-api" type="button" class="btn btn-sm btn-primary">连 API</button>
               <button id="btn-banner-usage" type="button" class="btn btn-sm">指南</button>
             </div>
@@ -193,28 +233,28 @@ export function renderImportTab(container, app) {
     }
     <div class="seg-bar">
       <button class="seg-btn ${side === 'enemy' ? 'active' : ''}" data-side="enemy">
-        敌方暗表 ${state.enemyList ? `(${state.enemyList.factionName})` : ''}
+        敌方暗表${state.enemyList ? ` · ${escapeHtml(state.enemyList.factionName)}` : ''}
       </button>
       <button class="seg-btn ${side === 'my' ? 'active' : ''}" data-side="my">
-        己方军表 ${state.myList ? `(${state.myList.factionName})` : ''}
+        己方军表${state.myList ? ` · ${escapeHtml(state.myList.factionName)}` : ''}
       </button>
     </div>
 
     <div class="card card-tight">
-      <div class="card-title">
-        <span>导入 ${side === 'enemy' ? '敌方暗表 / 明表' : '己方军表'}</span>
-        <div class="row">
-          ${side === 'enemy' && state.enemyList ? '<button id="btn-next-round" class="btn btn-sm" title="清空敌方暗表与对话，保留己方军表">🔄 下一轮</button>' : ''}
-          ${side === 'enemy' && !state.enemyList ? '<button id="btn-load-demo" class="btn btn-sm">O-12 样例</button>' : ''}
+      <div class="card-title" style="margin-bottom:8px">
+        <span>${currentList ? `换表 / 重新导入${side === 'enemy' ? '敌方' : '己方'}` : `导入${side === 'enemy' ? '敌方暗表 / 明表' : '己方军表'}`}</span>
+        <div class="row" style="gap:6px">
+          ${side === 'enemy' && state.enemyList ? '<button id="btn-next-round" class="btn btn-sm" title="清空敌方暗表与对话，保留己方军表">下一轮</button>' : ''}
+          ${side === 'enemy' && !state.enemyList ? '<button id="btn-load-demo" class="btn btn-sm btn-tinted">载入 O-12 样例</button>' : ''}
         </div>
       </div>
 
-      <label id="pdf-dropzone" class="pdf-drop" for="pdf-file-input">
+      <label id="pdf-dropzone" class="pdf-drop ${currentList ? 'pdf-drop-compact' : ''}" for="pdf-file-input">
         <div class="pdf-drop-title">
           ${
             hasApiKey
-              ? '👁️ 点此导入 PDF / 微信截图（DeepSeek 识图与 PDF 直读精校）'
-              : '📄 点此导入 PDF / 截图（配置 Key 启用 DeepSeek 识图精校）'
+              ? '点此导入 PDF / 微信截图（DeepSeek 识图精校）'
+              : '点此导入 PDF / 截图（离线解析 · 连 Key 可识图）'
           }
         </div>
         <div class="pdf-drop-sub" id="pdf-drop-status">
@@ -222,19 +262,19 @@ export function renderImportTab(container, app) {
             uiState.ocrStatus
               ? `⏳ ${escapeHtml(uiState.ocrStatus)}`
               : hasApiKey
-                ? '支持图片 PDF、官方 PDF 与多张截图，由 DeepSeek 直读版面并精校入 N5.3 全 46 阵营官库'
-                : '未填 Key 时仅走离线 PDF/本机备用 OCR；去「设置」填入 DeepSeek Key 即可直连识图精校'
+                ? '支持图片 PDF、官方 PDF 与多张截图，自动对齐 N5.3 全 46 阵营官库'
+                : '支持官方文字 PDF；前往「设置」填入 DeepSeek Key 可直接识图精校'
           }
         </div>
         <input id="pdf-file-input" type="file" accept=".pdf,application/pdf,image/*,.txt" multiple class="hidden" />
       </label>
 
       <details id="import-manual-drawer" ${!currentList ? 'open' : ''}>
-        <summary>${currentList ? '展开：粘贴文本 / Army Code / 手动改阵营与任务' : '粘贴 Army Code / 手打口语军表 / 选择任务与阵营'}</summary>
-        <div style="margin-top:8px">
+        <summary>${currentList ? '展开：粘贴 Army Code / 手打文本 / 改阵营与任务' : '粘贴 Army Code / 手打口语军表 / 选择任务与阵营'}</summary>
+        <div style="margin-top:10px">
           <div class="grid-2" style="margin-bottom:8px">
             <div>
-              <div class="section-label" style="margin-top:0">阵营/分队（留空自动识别）</div>
+              <div class="section-label" style="margin-top:0">阵营 / 分队（自动识别）</div>
               <select id="faction-override" class="select">
                 <option value="">自动识别（全 46 阵营）</option>
                 ${factionOpts}
@@ -260,9 +300,9 @@ export function renderImportTab(container, app) {
           <textarea id="list-textarea" class="textarea" placeholder="也可直接粘贴：&#10;• 官方 Army Code&#10;• 任意格式的中英文明表/暗表&#10;• 口语手打：白旗军 300分，高强重机枪、辟邪、鬼怪黑客、梁凯、俩少林、银蛇狙、野兽猎人、差役">${escapeHtml(draftText || '')}</textarea>
 
           <div class="row" style="margin-top:8px">
-            <button id="btn-parse-list" class="btn btn-primary" style="flex:1">⚡ 解析并入库</button>
-            <button id="btn-ai-clean" class="btn" title="纯口语手打无属性文本时，先让 DeepSeek 整理再对齐">🤖 AI整理</button>
-            <button id="btn-clear-draft" class="btn" title="清空文本框方便粘贴新军表">清空</button>
+            <button id="btn-parse-list" class="btn btn-primary" style="flex:1">解析并入库</button>
+            <button id="btn-ai-clean" class="btn" title="纯口语手打无属性文本时，先让 DeepSeek 整理再对齐">AI整理</button>
+            <button id="btn-clear-draft" class="btn btn-ghost" title="清空文本框方便粘贴新军表">清空</button>
           </div>
         </div>
       </details>
@@ -272,43 +312,39 @@ export function renderImportTab(container, app) {
       currentList
         ? `<div class="card">
             <div class="card-title">
-              <span>${escapeHtml(currentList.factionName)} · ${currentList.listType === 'courtesy' ? '暗表' : '完整表'}</span>
+              <span>${escapeHtml(currentList.factionName)} · ${currentList.listType === 'courtesy' ? '敌方暗表' : '完整军表'}</span>
               <span class="pill ${matchedCount === visibleEntries.length ? 'pill-green' : 'pill-amber'}">对齐 ${matchedCount}/${visibleEntries.length}</span>
             </div>
-            <div class="muted" style="margin-bottom:8px">
-              可见估算：<strong>${currentList.estimatedVisiblePoints ?? currentList.declaredPoints}</strong> / ${currentList.maxPoints} PTS ·
-              SWC <strong>${currentList.estimatedVisibleSwc ?? currentList.declaredSwc}</strong> / ${currentList.maxSwc}
-              ${
-                currentList.combatGroups?.length
-                  ? '<br>' +
-                    currentList.combatGroups
-                      .map((g) => {
-                        const gap = g.declaredOrderTotal != null ? Math.max(0, g.declaredOrderTotal - g.visibleCount) : null;
-                        return `G${g.groupNo}: 可见${g.visibleCount}${g.declaredOrderTotal != null ? `/令${g.declaredOrderTotal}` : ''}${gap > 0 ? `(藏${gap})` : ''}`;
-                      })
-                      .join(' · ')
-                  : ''
-              }
+
+            <div class="grid-2" style="margin-bottom:10px">
+              <div class="metric-box">
+                <div class="metric-val" style="font-size:17px">${currentList.estimatedVisiblePoints ?? currentList.declaredPoints} <span style="font-size:12px; font-weight:600; color:var(--text-dim)">/ ${currentList.maxPoints}</span></div>
+                <div class="metric-lbl">可见估算 PTS</div>
+              </div>
+              <div class="metric-box">
+                <div class="metric-val" style="font-size:17px">${currentList.estimatedVisibleSwc ?? currentList.declaredSwc} <span style="font-size:12px; font-weight:600; color:var(--text-dim)">/ ${currentList.maxSwc}</span></div>
+                <div class="metric-lbl">可见估算 SWC</div>
+              </div>
             </div>
 
-            <div class="row" style="margin-bottom:8px">
-              <button id="btn-goto-intel" class="btn btn-amber" style="flex:1">🎯 看暗表情报 & 尉官</button>
-              <button id="btn-goto-query" class="btn btn-primary" style="flex:1">💬 战中口语快问</button>
+            <div class="row" style="margin-bottom:10px">
+              <button id="btn-goto-intel" class="btn btn-primary" style="flex:1">查看暗表情报 & 尉官</button>
+              <button id="btn-goto-query" class="btn btn-tinted" style="flex:1">战中快问排雷</button>
             </div>
             ${
               needAiRefineCount > 0 && hasApiKey
-                ? `<button id="btn-semantic-refine" class="btn btn-sm btn-block" style="margin-bottom:8px">🤖 让 AI 补全 ${needAiRefineCount} 条待确认武器/单位</button>`
+                ? `<button id="btn-semantic-refine" class="btn btn-sm btn-block" style="margin-bottom:10px">让 AI 补全 ${needAiRefineCount} 条待确认武器/单位</button>`
                 : ''
             }
             ${
               currentList.warnings?.length
-                ? `<div class="alert alert-warn">${currentList.warnings.map((w) => escapeHtml(w)).join('<br>')}</div>`
+                ? `<div class="alert alert-warn" style="margin-bottom:10px">${currentList.warnings.map((w) => escapeHtml(w)).join('<br>')}</div>`
                 : ''
             }
             <div>${entriesHtml}</div>
           </div>`
         : `<div class="card card-tight muted">
-            提示：哪怕不导表，也可以展开上方只选一个「敌方阵营/分队」点解析，立刻就能去「快问」页查该分队任意迷彩组合与暗棋。
+            提示：哪怕不导表，也可以展开上方只选一个「敌方阵营 / 分队」点解析，立刻就能去「快问」页查该分队任意迷彩组合与暗棋。
           </div>`
     }
   `;
