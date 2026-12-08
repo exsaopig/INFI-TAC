@@ -163,9 +163,9 @@ def publish_to_github(version, notes, apk_sha256, no_commit=False):
     full_notes = (
         f"{notes.strip()}\n\n"
         f"---\n"
-        f"- **Android APK**：`{APK_ASSET_NAME}`\n"
-        f"- **SHA-256**：`{apk_sha256}`\n"
-        f"- **国内用户提示**：已在 App 内置更新器支持国内镜像自动加速与故障切换；首次安装请从下方 Assets 下载 APK。"
+        f"- Android APK: `{APK_ASSET_NAME}`\n"
+        f"- SHA-256: `{apk_sha256}`\n"
+        f"- 国内用户提示：已在 App 内置更新器支持国内镜像自动加速与故障切换；首次安装请从下方 Assets 下载 APK。"
     )
 
     # If release already exists, upload/replace asset & update notes; otherwise create new
