@@ -71,7 +71,8 @@ python scripts/release.py 1.5.1 --notes "- 修复 xxx\n- 优化 yyy"
 
 ---
 
-## 📄 开源协议与免责声明
+## 📄 开源协议、联系与免责声明
 
 - 本项目源码基于 [**MIT License**](./LICENSE) 开源。
+- **作者与联系邮箱**：森田 · `1531349142@qq.com`
 - **非官方社区工具声明**：Infinity、Infinity N5、Corvus Belli 及相关单位/规则名称与数据版权归 **Corvus Belli S.L.** 所有。本项目为免费、非商业的桌游社区辅助工具，与 Corvus Belli 无官方隶属关系。

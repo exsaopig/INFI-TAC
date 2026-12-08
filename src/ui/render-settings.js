@@ -121,7 +121,8 @@ export function renderSettingsTab(container, app) {
       <div class="unit-meta" style="line-height:1.7">
         • 应用：<strong>INFI-TAC · Infinity N5.3 暗表与实战陪练</strong><br>
         • 当前版本：<strong>v${escapeHtml(installed.version)}</strong>（Build ${installed.versionCode} · 开源协议 MIT）<br>
-        • 作者：<strong>森田</strong>
+        • 作者：<strong>森田</strong><br>
+        • 联系邮箱：<strong id="btn-copy-email" style="color:var(--cyan); cursor:pointer; text-decoration:underline dotted" title="点击复制邮箱">1531349142@qq.com</strong> <span class="muted" style="font-size:11px">（点击复制）</span>
       </div>
       <div class="row" style="margin-top:9px">
         ${
@@ -207,5 +208,9 @@ export function renderSettingsTab(container, app) {
 
   container.querySelector('#btn-open-github')?.addEventListener('click', () => {
     app.openExternalUrl(GITHUB_REPO_URL);
+  });
+
+  container.querySelector('#btn-copy-email')?.addEventListener('click', () => {
+    copyTextWithFeedback('1531349142@qq.com', app, '已复制联系邮箱：1531349142@qq.com');
   });
 }

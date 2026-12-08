@@ -23,6 +23,7 @@ import json
 import re
 import subprocess
 import sys
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -149,6 +150,15 @@ def publish_to_github(version, notes, apk_sha256, no_commit=False):
     run(["git", "tag", "-f", "-a", tag, "-m", f"Release {tag}"])
     run(["git", "push", "origin", "main"])
     run(["git", "push", "origin", tag, "--force"])
+
+    # Best-effort purge jsDelivr CDN cache so version.json reflects the new release immediately
+    purge_url = f"https://purge.jsdelivr.net/gh/{GITHUB_OWNER}/{GITHUB_REPO}@main/version.json"
+    try:
+        req = urllib.request.Request(purge_url, headers={"User-Agent": "INFI-TAC-Release/1.5"})
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            print(f"Purged jsDelivr CDN cache ({resp.status}): {purge_url}")
+    except Exception as exc:
+        print(f"Note: jsDelivr cache purge skipped ({exc})")
 
     full_notes = (
         f"{notes.strip()}\n\n"

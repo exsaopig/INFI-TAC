@@ -3,7 +3,7 @@
  * Caches app shell, vendored pdf.js, N5.3 rules/ITS18 data, and dynamically caches
  * every faction JSON as soon as it is loaded. Never intercepts external DeepSeek API calls.
  */
-const CACHE_NAME = 'infi-tac-n53-v19';
+const CACHE_NAME = 'infi-tac-n53-v20';
 
 const CORE_ASSETS = [
   './',
