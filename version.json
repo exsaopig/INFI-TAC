@@ -1,0 +1,12 @@
+{
+  "version": "1.5.0",
+  "versionCode": 15,
+  "tag": "v1.5.0",
+  "publishedAt": "2026-12-08T03:10:07Z",
+  "apkName": "INFI-TAC-N5.3.apk",
+  "apkSize": 25090888,
+  "apkSha256": "b91fc360d2d869abb0d19f547652d45b40aeb759d298d54b9e7ff63f8c439676",
+  "downloadUrl": "https://github.com/exsaopig/INFI-TAC/releases/download/v1.5.0/INFI-TAC-N5.3.apk",
+  "releaseUrl": "https://github.com/exsaopig/INFI-TAC/releases/tag/v1.5.0",
+  "notes": "## INFI-TAC v1.5.0 首个开源正式版\n\n- **正式开源**：基于 MIT 协议发布至 GitHub\n- **App 内自动更新**：启动自动检测 GitHub 最新 Release，支持进度条下载、SHA-256 校验与系统安装器一键覆盖升级\n- **国内镜像加速兜底**：内置 jsDelivr / Fastly 镜像检查与多条国内 APK 加速下载线路，失败自动回退直连\n- **版本管理**：设置页新增「检查新版本」与 GitHub 开源仓库入口"
+}

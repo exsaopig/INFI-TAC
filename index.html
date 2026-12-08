@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#0b1220" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="INFI-TAC" />
+    <title>INFI-TAC · Infinity N5.3 暗表与实战陪练</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+    <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+    <link rel="stylesheet" href="./styles/app.css" />
+  </head>
+  <body>
+    <div id="app" class="app-shell">
+      <header class="topbar">
+        <div class="topbar-left">
+          <img src="./icons/icon.svg" alt="" class="brand-icon" />
+          <div>
+            <div class="brand-title">INFI-TAC <span class="badge-n5">N5.3 · ITS18</span></div>
+            <div id="topbar-sub" class="brand-sub">未导入敌方暗表</div>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <button id="api-status-pill" type="button" class="pill pill-muted pill-btn" title="点击切换推理档位或配置 API Key">AI 未部署</button>
+        </div>
+      </header>
+
+      <main id="main-view" class="main-view" aria-live="polite">
+        <div class="loading-box">正在加载 Infinity N5.3 战术数据底座...</div>
+      </main>
+
+      <nav class="bottom-nav" role="tablist" aria-label="主导航">
+        <button class="nav-btn active" data-tab="import" role="tab">
+          <span class="nav-ico">📄</span>
+          <span class="nav-lbl">导表</span>
+        </button>
+        <button class="nav-btn" data-tab="intel" role="tab">
+          <span class="nav-ico">🎯</span>
+          <span class="nav-lbl">情报</span>
+        </button>
+        <button class="nav-btn" data-tab="query" role="tab">
+          <span class="nav-ico">⚡</span>
+          <span class="nav-lbl">快问</span>
+        </button>
+        <button class="nav-btn" data-tab="rules" role="tab">
+          <span class="nav-ico">📘</span>
+          <span class="nav-lbl">规则</span>
+        </button>
+        <button class="nav-btn" data-tab="settings" role="tab">
+          <span class="nav-ico">⚙️</span>
+          <span class="nav-lbl">设置</span>
+          <span id="nav-settings-dot" class="nav-update-dot hidden" aria-hidden="true"></span>
+        </button>
+      </nav>
+    </div>
+
+    <div id="modal-root" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="新手与 API 配置指南"></div>
+    <div id="update-modal-root" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="应用版本更新"></div>
+    <div id="toast" class="toast hidden" role="status"></div>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "name": "infi-tac",
+  "version": "1.5.0",
+  "license": "MIT",
+  "type": "module",
+  "description": "Infinity N5.3 + ITS Season 18 mobile PWA & offline Android dark-list analyzer and DeepSeek Harness",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/exsaopig/INFI-TAC.git"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "start": "python -m http.server 8080 --bind 0.0.0.0"
+  }
+}

@@ -1,0 +1,265 @@
+{
+  "season": "ITS Season 18: Overheat (2026-2027)",
+  "highlights": "1) 回归 20 个正式锦标赛任务，新增 4 个任务：Neutralization、Data-Harvest、The Dig、Double Bind（非对称主目标自选）。\n2) 新增 TEAM-OPs 扩展：取代传统单人 Spec-Ops，允许带自定义精英单位并获得额外 Haris 联队资格。\n3) 取消 Key-Ops（Direct Action 任务不再带 Key-Ops）；移除上赛季 Treasure Hunters；Tactical Supports 暂存停用。\n4) 2026-09 热修：The Dig 控制台动作更名为 Analyze Hyperthermal Tech；Double Bind 天线允许 Engineer/GizmoKit 操作，主目标组在选定部署时立刻选定；Crossing Lines 不使用 HVT 与 Classified Deck。",
+  "missions": [
+    {
+      "name": "Akial Interference",
+      "zhName": "阿基亚尔干扰",
+      "dz": "12\"",
+      "classifieds": 2,
+      "keyRoles": [
+        "Hacker",
+        "Specialist",
+        "Midfield Control"
+      ],
+      "isNew": false,
+      "summary": "中场控制台激活 + 区域干扰控制，前布专家与黑客中继网络高发。"
+    },
+    {
+      "name": "Annihilation",
+      "zhName": "歼灭战",
+      "dz": "12\"",
+      "classifieds": 2,
+      "keyRoles": [
+        "Killing Power",
+        "Lt Hunting",
+        "Survival"
+      ],
+      "isNew": false,
+      "summary": "纯杀伤点数 + 猎杀敌方尉官 + 保己方尉官。对手常藏死尉官或带 CoC，高威胁 HD 狙击/空降多。"
+    },
+    {
+      "name": "Area of Interest",
+      "zhName": "利益区域",
+      "dz": "12\"",
+      "classifieds": 2,
+      "keyRoles": [
+        "Zone Control",
+        "Specialist",
+        "TAG/HI"
+      ],
+      "isNew": false,
+      "summary": "多回合控区计分，重型高分单位与末轮跳出来偷区的潜伏/隐藏部署常见。"
+    },
+    {
+      "name": "Battleground",
+      "zhName": "战场争夺",
+      "dz": "12\"",
+      "classifieds": 2,
+      "keyRoles": [
+        "Zone Control",
+        "Killing Power",
+        "Classifieds"
+      ],
+      "isNew": false,
+      "summary": "前线压制控区，前布/渗透抢占关键掩体与中场视野极强。"
+    },
+    {
+      "name": "B-Pong",
+      "zhName": "B-Pong 传球",
+      "dz": "12\"",
+      "classifieds": 2,
+      "keyRoles": [
+        "Fast Runners",
+        "Specialist",
+        "Midfield"
+      ],
+      "isNew": false,
+      "summary": "围绕目标物争夺投递，中场布雷封路与高机动跑手多。"
+    },
+    {
+      "name": "Corporate Appropriation",
+      "zhName": "企业挪用",
+      "dz": "12\"",
+      "classifieds": 2,
+      "keyRoles": [
+        "Engineer",
+        "GizmoKit",
+        "Anti-Materiel"
+      ],
+      "isNew": false,
+      "summary": "天线/目标互动与破坏，Engineer / GizmoKit 与 D-Charges 价值拉满。"
+    },
+    {
+      "name": "Critical Intervention",
+      "zhName": "关键干预",
+      "dz": "12\"",
+      "classifieds": 2,
+      "keyRoles": [
+        "Specialist",
+        "Midfield"
+      ],
+      "isNew": false,
+      "summary": "多节点快速干预激活，中场迷彩专家 + 防渗透雷区核心。"
+    },
+    {
+      "name": "Crossing Lines",
+      "zhName": "越界行动",
+      "dz": "12\"",
+      "classifieds": 0,
+      "keyRoles": [
+        "Advancing Troops",
+        "Zone Control",
+        "Airborne/Infiltration"
+      ],
+      "isNew": false,
+      "summary": "【ITS18 热修】不使用 HVT 与 Classified Deck！纯拼推进越线控区与杀伤，空降/渗透极具威胁。"
+    },
+    {
+      "name": "Cutthroat",
+      "zhName": "割喉战",
+      "dz": "12\"",
+      "classifieds": 2,
+      "keyRoles": [
+        "Assassination",
+        "Lt/HVT Hunting",
+        "Infiltration"
+      ],
+      "isNew": false,
+      "summary": "高价值目标猎杀，渗透/冒充/隐藏部署/空降刺客极高概率出没。"
+    },
+    {
+      "name": "Data-Harvest",
+      "zhName": "数据收割",
+      "dz": "12\"",
+      "classifieds": 2,
+      "keyRoles": [
+        "Hacker",
+        "Specialist",
+        "Forward Deployment"
+      ],
+      "isNew": true,
+      "summary": "【ITS18 新任务】Shinju 数据节点收割，极依赖多专家/黑客与中场前布迷彩卡点。"
+    },
+    {
+      "name": "Double Bind",
+      "zhName": "双重束缚",
+      "dz": "12\"",
+      "classifieds": 2,
+      "keyRoles": [
+        "Engineer",
+        "GizmoKit",
+        "Flexible Specialists"
+      ],
+      "isNew": true,
+      "summary": "【ITS18 新任务+热修】非对称任务：选定部署时立刻自选主目标组；天线可用 Engineer 或 GizmoKit 操作。对手选的目标直接反推其暗表配置！"
+    },
+    {
+      "name": "Evacuation",
+      "zhName": "撤离行动",
+      "dz": "12\"",
+      "classifieds": 2,
+      "keyRoles": [
+        "Specialist",
+        "Escort",
+        "Smoke/Mobility"
+      ],
+      "isNew": false,
+      "summary": "护送撤离目标，烟雾掩护、高机动与中场布雷阻截是核心。"
+    },
+    {
+      "name": "Hardlock",
+      "zhName": "硬锁",
+      "dz": "12\"",
+      "classifieds": 2,
+      "keyRoles": [
+        "Zone Control",
+        "Hacker",
+        "Specialist"
+      ],
+      "isNew": false,
+      "summary": "锁定中场核心节点，黑客网络、中继器与前布卡点非常密集。"
+    },
+    {
+      "name": "Last Launch",
+      "zhName": "最后发射",
+      "dz": "12\"",
+      "classifieds": 2,
+      "keyRoles": [
+        "Specialist",
+        "Center Control",
+        "Zone Control"
+      ],
+      "isNew": false,
+      "summary": "中央发射区争夺，中场渗透与布雷封锁极常见。"
+    },
+    {
+      "name": "Neutralization",
+      "zhName": "中和行动",
+      "dz": "12\"",
+      "classifieds": 2,
+      "keyRoles": [
+        "Specialist",
+        "Anti-Threat",
+        "Midfield"
+      ],
+      "isNew": true,
+      "summary": "【ITS18 新任务】Interplanetario 首发，强调对关键目标的中和压制与前线清理。"
+    },
+    {
+      "name": "Uplink Center",
+      "zhName": "上行中心",
+      "dz": "12\"",
+      "classifieds": 2,
+      "keyRoles": [
+        "Specialist",
+        "Midfield Control",
+        "Hacker"
+      ],
+      "isNew": false,
+      "summary": "中场多天线/上行节点控制争夺，前布/渗透专家与中场布雷封锁高发。"
+    },
+    {
+      "name": "Provisioning",
+      "zhName": "物资补给",
+      "dz": "12\"",
+      "classifieds": 2,
+      "keyRoles": [
+        "Specialist",
+        "Carry Objectives",
+        "Fast Units"
+      ],
+      "isNew": false,
+      "summary": "开箱取物资并保护携带者，前布/渗透开箱手 + 隐藏伏兵蹲箱子是经典套路！"
+    },
+    {
+      "name": "Resilience Operations",
+      "zhName": "韧性行动",
+      "dz": "12\"",
+      "classifieds": 2,
+      "keyRoles": [
+        "Balanced Roster",
+        "Specialists",
+        "Survival"
+      ],
+      "isNew": false,
+      "summary": "多目标抽选组合，军表通常均衡，注意防各类奇兵。"
+    },
+    {
+      "name": "Superiority",
+      "zhName": "优势压制",
+      "dz": "12\"",
+      "classifieds": 2,
+      "keyRoles": [
+        "Zone Control",
+        "High Cost Models",
+        "Specialists"
+      ],
+      "isNew": false,
+      "summary": "四象限控区 + 中央控制台，末轮 HD/空降/潜伏高分模型偷象限极其常见！"
+    },
+    {
+      "name": "The Dig",
+      "zhName": "挖掘行动",
+      "dz": "12\"",
+      "classifieds": 2,
+      "keyRoles": [
+        "Specialist",
+        "Midfield Control",
+        "Close Quarters"
+      ],
+      "isNew": true,
+      "summary": "【ITS18 新任务+热修】控制台动作更名为 Analyze Hyperthermal Tech，强调近中距争夺与中场迷彩专家/雷区。"
+    }
+  ]
+}

@@ -1,0 +1,913 @@
+{
+  "edition": "Infinity N5.3 + ITS Season 18 (Overheat)",
+  "dataDate": "2026-12-08",
+  "sourceNote": "Official Corvus Belli Army N5 live sync (46 playable factions/sectorials, 2026-12-08)",
+  "factions": [
+    {
+      "id": 101,
+      "parent": 101,
+      "parentName": "PanOceania",
+      "name": "PanOceania",
+      "slug": "panoceania",
+      "isVanilla": true,
+      "isLegacy": false,
+      "zhAliases": [
+        "泛大洋洲",
+        "泛洋",
+        "PanOceania",
+        "PanO"
+      ],
+      "unitCount": 55
+    },
+    {
+      "id": 102,
+      "parent": 101,
+      "parentName": "PanOceania",
+      "name": "Shock Army of Acontecimento",
+      "slug": "shock-army-of-acontecimento",
+      "isVanilla": false,
+      "isLegacy": true,
+      "zhAliases": [
+        "震击军",
+        "阿空特西门托震击军",
+        "Shock Army",
+        "SAA"
+      ],
+      "unitCount": 31
+    },
+    {
+      "id": 103,
+      "parent": 101,
+      "parentName": "PanOceania",
+      "name": "Military Orders",
+      "slug": "military-orders",
+      "isVanilla": false,
+      "isLegacy": false,
+      "zhAliases": [
+        "军事修会",
+        "修会",
+        "MO",
+        "Military Orders"
+      ],
+      "unitCount": 38
+    },
+    {
+      "id": 104,
+      "parent": 101,
+      "parentName": "PanOceania",
+      "name": "Neoterran Capitaline Army",
+      "slug": "neoterran-capitaline-army",
+      "isVanilla": false,
+      "isLegacy": false,
+      "zhAliases": [
+        "新特拉",
+        "新特拉首都军",
+        "NCA",
+        "Neoterran"
+      ],
+      "unitCount": 38
+    },
+    {
+      "id": 105,
+      "parent": 101,
+      "parentName": "PanOceania",
+      "name": "Varuna Immediate Reaction Division",
+      "slug": "varuna-immediate-reaction-division",
+      "isVanilla": false,
+      "isLegacy": true,
+      "zhAliases": [
+        "瓦鲁纳",
+        "瓦鲁纳快速反应师",
+        "Varuna",
+        "VIRD"
+      ],
+      "unitCount": 29
+    },
+    {
+      "id": 106,
+      "parent": 101,
+      "parentName": "PanOceania",
+      "name": "Svalarheima's Winter Force",
+      "slug": "svalarheima-s-winter-force",
+      "isVanilla": false,
+      "isLegacy": false,
+      "zhAliases": [
+        "斯瓦拉海玛",
+        "斯瓦拉海玛冬季部队",
+        "冬季部队",
+        "SWF",
+        "WinterFor"
+      ],
+      "unitCount": 40
+    },
+    {
+      "id": 107,
+      "parent": 101,
+      "parentName": "PanOceania",
+      "name": "Kestrel Colonial Force",
+      "slug": "kestrel-colonial-force",
+      "isVanilla": false,
+      "isLegacy": false,
+      "zhAliases": [
+        "红隼",
+        "红隼殖民军",
+        "Kestrel",
+        "KCF"
+      ],
+      "unitCount": 42
+    },
+    {
+      "id": 201,
+      "parent": 201,
+      "parentName": "Yu Jing",
+      "name": "Yu Jing",
+      "slug": "yu-jing",
+      "isVanilla": true,
+      "isLegacy": false,
+      "zhAliases": [
+        "玉京",
+        "玉京帝国",
+        "Yu Jing",
+        "YJ"
+      ],
+      "unitCount": 58
+    },
+    {
+      "id": 202,
+      "parent": 201,
+      "parentName": "Yu Jing",
+      "name": "Imperial Service",
+      "slug": "imperial-service",
+      "isVanilla": false,
+      "isLegacy": false,
+      "zhAliases": [
+        "帝国勤务局",
+        "帝勤",
+        "ISS",
+        "Imperial Service"
+      ],
+      "unitCount": 45
+    },
+    {
+      "id": 204,
+      "parent": 201,
+      "parentName": "Yu Jing",
+      "name": "Invincible Army",
+      "slug": "invincible-army",
+      "isVanilla": false,
+      "isLegacy": false,
+      "zhAliases": [
+        "无敌军",
+        "无敌军团",
+        "IA",
+        "Invincible Army"
+      ],
+      "unitCount": 36
+    },
+    {
+      "id": 205,
+      "parent": 201,
+      "parentName": "Yu Jing",
+      "name": "White Banner",
+      "slug": "white-banner",
+      "isVanilla": false,
+      "isLegacy": false,
+      "zhAliases": [
+        "白旗军",
+        "白旗",
+        "白旗部队",
+        "WB",
+        "White Banner"
+      ],
+      "unitCount": 48
+    },
+    {
+      "id": 301,
+      "parent": 301,
+      "parentName": "Ariadna",
+      "name": "Ariadna",
+      "slug": "ariadna",
+      "isVanilla": true,
+      "isLegacy": false,
+      "zhAliases": [
+        "阿里亚德娜",
+        "阿联",
+        "Ariadna"
+      ],
+      "unitCount": 54
+    },
+    {
+      "id": 302,
+      "parent": 301,
+      "parentName": "Ariadna",
+      "name": "Caledonian Highlander Army",
+      "slug": "caledonian-highlander-army",
+      "isVanilla": false,
+      "isLegacy": true,
+      "zhAliases": [
+        "苏格兰",
+        "高地",
+        "卡利多尼亚",
+        "CHA",
+        "Caledonian"
+      ],
+      "unitCount": 25
+    },
+    {
+      "id": 303,
+      "parent": 301,
+      "parentName": "Ariadna",
+      "name": "Force de Réponse Rapide Merovingienne",
+      "slug": "force-de-reponse-rapide-merovingienne",
+      "isVanilla": false,
+      "isLegacy": false,
+      "zhAliases": [
+        "法联",
+        "墨洛温",
+        "MRRF",
+        "Merovingian"
+      ],
+      "unitCount": 24
+    },
+    {
+      "id": 304,
+      "parent": 301,
+      "parentName": "Ariadna",
+      "name": "USAriadna Ranger Force",
+      "slug": "usariadna",
+      "isVanilla": false,
+      "isLegacy": true,
+      "zhAliases": [
+        "美利坚",
+        "美游",
+        "USARF",
+        "USAriadna"
+      ],
+      "unitCount": 24
+    },
+    {
+      "id": 305,
+      "parent": 301,
+      "parentName": "Ariadna",
+      "name": "Tartary Army Corps",
+      "slug": "tartary",
+      "isVanilla": false,
+      "isLegacy": false,
+      "zhAliases": [
+        "哥萨克",
+        "鞑靼",
+        "TAK",
+        "Tartary"
+      ],
+      "unitCount": 32
+    },
+    {
+      "id": 306,
+      "parent": 301,
+      "parentName": "Ariadna",
+      "name": "Kosmoflot",
+      "slug": "kosmoflot",
+      "isVanilla": false,
+      "isLegacy": false,
+      "zhAliases": [
+        "太空部队",
+        "宇宙舰队",
+        "科斯莫",
+        "Kosmoflot",
+        "KF"
+      ],
+      "unitCount": 38
+    },
+    {
+      "id": 401,
+      "parent": 401,
+      "parentName": "Haqqislam",
+      "name": "Haqqislam",
+      "slug": "haqqislam",
+      "isVanilla": true,
+      "isLegacy": false,
+      "zhAliases": [
+        "哈基斯兰",
+        "哈基",
+        "Haqqislam",
+        "Haqq"
+      ],
+      "unitCount": 59
+    },
+    {
+      "id": 402,
+      "parent": 401,
+      "parentName": "Haqqislam",
+      "name": "Hassassin Bahram",
+      "slug": "hassassin-bahram",
+      "isVanilla": false,
+      "isLegacy": false,
+      "zhAliases": [
+        "阿萨辛",
+        "哈萨辛",
+        "HB",
+        "Hassassin"
+      ],
+      "unitCount": 35
+    },
+    {
+      "id": 403,
+      "parent": 401,
+      "parentName": "Haqqislam",
+      "name": "Qapu Khalqi",
+      "slug": "qapu-khalqi",
+      "isVanilla": false,
+      "isLegacy": false,
+      "zhAliases": [
+        "卡普哈尔基",
+        "卡普",
+        "QK",
+        "Qapu Khalqi"
+      ],
+      "unitCount": 40
+    },
+    {
+      "id": 404,
+      "parent": 401,
+      "parentName": "Haqqislam",
+      "name": "Ramah Taskforce",
+      "slug": "ramah-taskforce",
+      "isVanilla": false,
+      "isLegacy": false,
+      "zhAliases": [
+        "拉玛",
+        "拉玛特遣队",
+        "RTF",
+        "Ramah"
+      ],
+      "unitCount": 39
+    },
+    {
+      "id": 501,
+      "parent": 501,
+      "parentName": "Nomads",
+      "name": "Nomads",
+      "slug": "nomads",
+      "isVanilla": true,
+      "isLegacy": false,
+      "zhAliases": [
+        "游民",
+        "游牧",
+        "游牧民族",
+        "Nomads"
+      ],
+      "unitCount": 56
+    },
+    {
+      "id": 502,
+      "parent": 501,
+      "parentName": "Nomads",
+      "name": "Jurisdictional Command of Corregidor",
+      "slug": "corregidor",
+      "isVanilla": false,
+      "isLegacy": false,
+      "zhAliases": [
+        "科雷吉多",
+        "科雷",
+        "CJC",
+        "Corregidor"
+      ],
+      "unitCount": 42
+    },
+    {
+      "id": 503,
+      "parent": 501,
+      "parentName": "Nomads",
+      "name": "Jurisdictional Command of Bakunin",
+      "slug": "bakunin",
+      "isVanilla": false,
+      "isLegacy": false,
+      "zhAliases": [
+        "巴库宁",
+        "Bakunin"
+      ],
+      "unitCount": 50
+    },
+    {
+      "id": 504,
+      "parent": 501,
+      "parentName": "Nomads",
+      "name": "Jurisdictional Command of Tunguska",
+      "slug": "tunguska",
+      "isVanilla": false,
+      "isLegacy": false,
+      "zhAliases": [
+        "通古斯卡",
+        "TJC",
+        "Tunguska"
+      ],
+      "unitCount": 46
+    },
+    {
+      "id": 601,
+      "parent": 601,
+      "parentName": "Combined Army",
+      "name": "Combined Army",
+      "slug": "combined-army",
+      "isVanilla": true,
+      "isLegacy": false,
+      "zhAliases": [
+        "联合军",
+        "联军",
+        "CA",
+        "Combined Army"
+      ],
+      "unitCount": 55
+    },
+    {
+      "id": 602,
+      "parent": 601,
+      "parentName": "Combined Army",
+      "name": "Morat Aggression Forces",
+      "slug": "morat",
+      "isVanilla": false,
+      "isLegacy": false,
+      "zhAliases": [
+        "莫拉特",
+        "莫拉特侵略军",
+        "MAF",
+        "Morat"
+      ],
+      "unitCount": 37
+    },
+    {
+      "id": 603,
+      "parent": 601,
+      "parentName": "Combined Army",
+      "name": "Shasvastii Expeditionary Force",
+      "slug": "shasvastii",
+      "isVanilla": false,
+      "isLegacy": false,
+      "zhAliases": [
+        "沙斯瓦斯特",
+        "沙族",
+        "SEF",
+        "Shasvastii"
+      ],
+      "unitCount": 32
+    },
+    {
+      "id": 604,
+      "parent": 601,
+      "parentName": "Combined Army",
+      "name": "Onyx Contact Force",
+      "slug": "onyx",
+      "isVanilla": false,
+      "isLegacy": false,
+      "zhAliases": [
+        "玛瑙",
+        "玛瑙接触部队",
+        "OCF",
+        "Onyx"
+      ],
+      "unitCount": 37
+    },
+    {
+      "id": 605,
+      "parent": 601,
+      "parentName": "Combined Army",
+      "name": "Next Wave",
+      "slug": "next-wave",
+      "isVanilla": false,
+      "isLegacy": false,
+      "zhAliases": [
+        "新波",
+        "下一波",
+        "次世代",
+        "Next Wave",
+        "NW"
+      ],
+      "unitCount": 39
+    },
+    {
+      "id": 701,
+      "parent": 701,
+      "parentName": "Aleph",
+      "name": "Aleph",
+      "slug": "aleph",
+      "isVanilla": true,
+      "isLegacy": false,
+      "zhAliases": [
+        "阿列夫",
+        "ALEPH"
+      ],
+      "unitCount": 55
+    },
+    {
+      "id": 702,
+      "parent": 701,
+      "parentName": "Aleph",
+      "name": "Steel Phalanx",
+      "slug": "steel-phalanx",
+      "isVanilla": false,
+      "isLegacy": false,
+      "zhAliases": [
+        "钢铁方阵",
+        "钢方",
+        "SP",
+        "Steel Phalanx"
+      ],
+      "unitCount": 36
+    },
+    {
+      "id": 703,
+      "parent": 701,
+      "parentName": "Aleph",
+      "name": "Operations Subsection of the SSS",
+      "slug": "operations",
+      "isVanilla": false,
+      "isLegacy": false,
+      "zhAliases": [
+        "行动分部",
+        "SSS行动分部",
+        "OSS",
+        "Operations Subsection"
+      ],
+      "unitCount": 50
+    },
+    {
+      "id": 801,
+      "parent": 801,
+      "parentName": "Tohaa",
+      "name": "Tohaa",
+      "slug": "tohaa",
+      "isVanilla": true,
+      "isLegacy": true,
+      "zhAliases": [
+        "托哈",
+        "Tohaa"
+      ],
+      "unitCount": 42
+    },
+    {
+      "id": 901,
+      "parent": 900,
+      "parentName": "Non-Aligned Armies",
+      "name": "Non-Aligned Armies",
+      "slug": "non-aligned-armies",
+      "isVanilla": false,
+      "isLegacy": false,
+      "zhAliases": [
+        "非结盟军",
+        "NA2",
+        "佣兵"
+      ],
+      "unitCount": 1
+    },
+    {
+      "id": 902,
+      "parent": 901,
+      "parentName": "Non-Aligned Armies",
+      "name": "Druze Bayram Security",
+      "slug": "druze",
+      "isVanilla": false,
+      "isLegacy": false,
+      "zhAliases": [
+        "德鲁兹",
+        "德鲁兹安保",
+        "DBS",
+        "Druze"
+      ],
+      "unitCount": 37
+    },
+    {
+      "id": 904,
+      "parent": 901,
+      "parentName": "Non-Aligned Armies",
+      "name": "Ikari Company",
+      "slug": "ikari",
+      "isVanilla": false,
+      "isLegacy": false,
+      "zhAliases": [
+        "伊卡里",
+        "伊卡里公司",
+        "Ikari"
+      ],
+      "unitCount": 38
+    },
+    {
+      "id": 905,
+      "parent": 901,
+      "parentName": "Non-Aligned Armies",
+      "name": "Starco. Free Company of the Star",
+      "slug": "starco-free-company-of-the-star",
+      "isVanilla": false,
+      "isLegacy": false,
+      "zhAliases": [
+        "星际公司",
+        "星辰公司",
+        "StarCo"
+      ],
+      "unitCount": 35
+    },
+    {
+      "id": 908,
+      "parent": 901,
+      "parentName": "Non-Aligned Armies",
+      "name": "Dahshat Company",
+      "slug": "dahshat",
+      "isVanilla": false,
+      "isLegacy": false,
+      "zhAliases": [
+        "达沙特",
+        "达沙特公司",
+        "Dashat",
+        "Dahshat"
+      ],
+      "unitCount": 41
+    },
+    {
+      "id": 909,
+      "parent": 901,
+      "parentName": "Non-Aligned Armies",
+      "name": "White Company",
+      "slug": "white-company",
+      "isVanilla": false,
+      "isLegacy": false,
+      "zhAliases": [
+        "白公司",
+        "白色公司",
+        "WhiteCo",
+        "White Company"
+      ],
+      "unitCount": 46
+    },
+    {
+      "id": 1001,
+      "parent": 1001,
+      "parentName": "O-12",
+      "name": "O-12",
+      "slug": "o-12",
+      "isVanilla": true,
+      "isLegacy": false,
+      "zhAliases": [
+        "O-12",
+        "O12",
+        "零一二"
+      ],
+      "unitCount": 52
+    },
+    {
+      "id": 1002,
+      "parent": 1001,
+      "parentName": "O-12",
+      "name": "Starmada, Bureau Aegis Naval Police Department",
+      "slug": "starmada",
+      "isVanilla": false,
+      "isLegacy": false,
+      "zhAliases": [
+        "星图",
+        "星图局",
+        "星海舰队",
+        "Starmada"
+      ],
+      "unitCount": 44
+    },
+    {
+      "id": 1003,
+      "parent": 1001,
+      "parentName": "O-12",
+      "name": "Torchlight Brigade",
+      "slug": "torchlight-brigade",
+      "isVanilla": false,
+      "isLegacy": false,
+      "zhAliases": [
+        "火炬旅",
+        "火炬",
+        "Torchlight"
+      ],
+      "unitCount": 38
+    },
+    {
+      "id": 1101,
+      "parent": 1101,
+      "parentName": "JSA",
+      "name": "JSA",
+      "slug": "jsa",
+      "isVanilla": true,
+      "isLegacy": false,
+      "zhAliases": [
+        "日本分离军",
+        "日分",
+        "日本",
+        "JSA"
+      ],
+      "unitCount": 46
+    },
+    {
+      "id": 1102,
+      "parent": 1101,
+      "parentName": "JSA",
+      "name": "Shindenbutai",
+      "slug": "shindenbutai",
+      "isVanilla": false,
+      "isLegacy": false,
+      "zhAliases": [
+        "神殿部队",
+        "新田部队",
+        "神殿",
+        "Shindenbutai"
+      ],
+      "unitCount": 38
+    },
+    {
+      "id": 1103,
+      "parent": 1101,
+      "parentName": "JSA",
+      "name": "Ōban",
+      "slug": "oban",
+      "isVanilla": false,
+      "isLegacy": false,
+      "zhAliases": [
+        "大番",
+        "大番部队",
+        "Oban",
+        "Ōban"
+      ],
+      "unitCount": 37
+    }
+  ],
+  "hackPrograms": [
+    {
+      "name": "Assisted Fire",
+      "skillType": [
+        "entire order"
+      ],
+      "damage": "-",
+      "burst": "-",
+      "attack": "-",
+      "opponent": "-",
+      "target": [
+        "REM"
+      ],
+      "special": "Target gains Marksmanship."
+    },
+    {
+      "name": "Carbonite",
+      "skillType": [
+        "short",
+        "aro"
+      ],
+      "damage": "7",
+      "burst": "2",
+      "attack": "0",
+      "opponent": "0",
+      "target": [
+        "TAG",
+        "HI",
+        "REM",
+        "Hacker",
+        "VH"
+      ],
+      "special": "DA Ammo. State: IMM-B. Non-Lethal."
+    },
+    {
+      "name": "Controlled Jump",
+      "skillType": [
+        "short",
+        "aro"
+      ],
+      "damage": "-",
+      "burst": "-",
+      "attack": "-",
+      "opponent": "-",
+      "target": [],
+      "special": "+3/-3 PH MOD to all Troopers performing Combat Jump."
+    },
+    {
+      "name": "Cybermask",
+      "skillType": [
+        "entire order"
+      ],
+      "damage": "-",
+      "burst": "-",
+      "attack": "-",
+      "opponent": "-",
+      "target": [],
+      "special": "Replace the Hacker with an Impersonation 2 Marker."
+    },
+    {
+      "name": "Enhanced Reaction",
+      "skillType": [
+        "entire order"
+      ],
+      "damage": "-",
+      "burst": "-",
+      "attack": "-",
+      "opponent": "-",
+      "target": [
+        "REM"
+      ],
+      "special": "Target gains B2 in ARO."
+    },
+    {
+      "name": "Fairy Dust",
+      "skillType": [
+        "entire order"
+      ],
+      "damage": "-",
+      "burst": "-",
+      "attack": "-",
+      "opponent": "-",
+      "target": [
+        "TAG",
+        "HI",
+        "REM",
+        "VH"
+      ],
+      "special": "Targets gain the Firewall MODs."
+    },
+    {
+      "name": "Oblivion",
+      "skillType": [
+        "short",
+        "aro"
+      ],
+      "damage": "4",
+      "burst": "2",
+      "attack": "0",
+      "opponent": "0",
+      "target": [
+        "TAG",
+        "HI",
+        "REM",
+        "Hacker",
+        "VH"
+      ],
+      "special": "AP Ammo, Non-Lethal, State: ISOLATED."
+    },
+    {
+      "name": "Spotlight",
+      "skillType": [
+        "short",
+        "aro"
+      ],
+      "damage": "5",
+      "burst": "2",
+      "attack": "0",
+      "opponent": "0",
+      "target": [],
+      "special": "AP Ammo, State: TARGETED, Non-Lethal."
+    },
+    {
+      "name": "Total Control",
+      "skillType": [
+        "short",
+        "aro"
+      ],
+      "damage": "4",
+      "burst": "1",
+      "attack": "0",
+      "opponent": "0",
+      "target": [
+        "TAG"
+      ],
+      "special": "DA Ammo, Non-Lethal, State: POS/NORMAL."
+    },
+    {
+      "name": "Trinity",
+      "skillType": [
+        "short",
+        "aro"
+      ],
+      "damage": "6",
+      "burst": "3",
+      "attack": "+3",
+      "opponent": "0",
+      "target": [
+        "Hacker"
+      ],
+      "special": "Target suffers 1 Wound for each failed SR."
+    },
+    {
+      "name": "White Noise",
+      "skillType": [
+        "short"
+      ],
+      "damage": "-",
+      "burst": "1",
+      "attack": "-",
+      "opponent": "-",
+      "target": [],
+      "special": "NFB, Reflective: Circular Template"
+    },
+    {
+      "name": "Zero Pain",
+      "skillType": [
+        "short",
+        "aro"
+      ],
+      "damage": "-",
+      "burst": "2",
+      "attack": "0",
+      "opponent": "-3",
+      "target": [],
+      "special": "Nullifies Comms Attack. B2 in ARO, Non-Lethal."
+    }
+  ]
+}

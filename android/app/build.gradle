@@ -1,0 +1,80 @@
+plugins {
+    id 'com.android.application'
+}
+
+def keystoreProps = new Properties()
+def keystorePropsFile = rootProject.file("keystore.properties")
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+}
+
+def resolvedStorePath = System.getenv("INFI_KEYSTORE_PATH") ?: keystoreProps.getProperty("storeFile")
+def resolvedStorePass = System.getenv("INFI_KEYSTORE_PASS") ?: keystoreProps.getProperty("storePassword")
+def resolvedKeyAlias = System.getenv("INFI_KEY_ALIAS") ?: keystoreProps.getProperty("keyAlias")
+def resolvedKeyPass = System.getenv("INFI_KEY_PASS") ?: keystoreProps.getProperty("keyPassword")
+def resolvedStoreFile = resolvedStorePath ? rootProject.file(resolvedStorePath) : null
+def hasReleaseSigning = resolvedStoreFile != null && resolvedStoreFile.exists() && resolvedStorePass && resolvedKeyAlias && resolvedKeyPass
+
+android {
+    namespace 'com.infitac.n5'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.infitac.n5"
+        minSdk 24
+        targetSdk 34
+        versionCode 15
+        versionName "1.5.0"
+
+        ndk {
+            // Cover all real Android phones while dropping desktop x86 emulators to keep APK lean
+            abiFilters 'arm64-v8a', 'armeabi-v7a'
+        }
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            release {
+                storeFile resolvedStoreFile
+                storePassword resolvedStorePass
+                keyAlias resolvedKeyAlias
+                keyPassword resolvedKeyPass
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            } else {
+                signingConfig signingConfigs.debug
+            }
+        }
+        debug {
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+
+    androidResources {
+        // Keep ML Kit OCR models uncompressed for fast direct memory mapping
+        noCompress 'tflite', 'lite', 'pb', 'model'
+    }
+}
+
+dependencies {
+    // Align Kotlin stdlib transitive versions across AndroidX Core and ML Kit
+    implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')
+    // FileProvider support for secure content:// APK self-update installation (Android 7+)
+    implementation 'androidx.core:core:1.13.1'
+    // Standalone offline Chinese + Latin OCR (bundled model, works WITHOUT Google Play Services!)
+    implementation 'com.google.mlkit:text-recognition-chinese:16.0.1'
+}
